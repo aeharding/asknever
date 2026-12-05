@@ -123,6 +123,7 @@ function makeManifest(target) {
       32: "icons/icon-32.png",
       48: "icons/icon-48.png",
       128: "icons/icon-128.png",
+      256: "icons/icon-256.png",
     },
     action: {
       default_title: "AskNever — Passkey API Control",
@@ -162,6 +163,9 @@ function makeManifest(target) {
         data_collection_permissions: {
           required: ["none"],
         },
+      },
+      gecko_android: {
+        strict_min_version: "128.0",
       },
     };
   } else if (target === "safari") {

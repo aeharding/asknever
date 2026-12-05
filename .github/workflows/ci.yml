@@ -39,3 +39,4 @@ jobs:
             unzip -tq "$f"
           done
           (cd release && sha256sum -c SHA256SUMS)
+          (cd dist && sha256sum -c ../release/CONTENT_SHA256SUMS)

@@ -12,11 +12,14 @@ export const DEFAULT_SETTINGS: Settings = {
   tempAllows: [],
 };
 
+const MAX_RULES = 500;
+
 function sanitizeRules(raw: unknown): DomainRule[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: DomainRule[] = [];
   for (const item of raw) {
+    if (out.length >= MAX_RULES) break;
     if (!item || typeof item !== "object") continue;
     const rec = item as Record<string, unknown>;
     if (typeof rec.host !== "string") continue;

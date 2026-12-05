@@ -31,17 +31,6 @@ export interface WebExtApi {
   tabs: {
     query(queryInfo: { active?: boolean; currentWindow?: boolean }): Promise<any[]>;
     reload(tabId: number): Promise<void>;
-    onUpdated: {
-      addListener(cb: (tabId: number, changeInfo: any, tab: any) => void): void;
-    };
-    onRemoved: {
-      addListener(cb: (tabId: number) => void): void;
-    };
-  };
-  action: {
-    setBadgeText(details: { text: string; tabId?: number }): Promise<void>;
-    setBadgeBackgroundColor(details: { color: string; tabId?: number }): Promise<void>;
-    setBadgeTextColor?(details: { color: string; tabId?: number }): Promise<void>;
   };
   runtime: {
     sendMessage(message: any): Promise<any>;

@@ -59,6 +59,7 @@ jobs:
             release/asknever-*-firefox.xpi
             release/asknever-*-safari.zip
             release/SHA256SUMS
+            release/CONTENT_SHA256SUMS
 
       - name: Publish GitHub Release
         env:
@@ -92,5 +93,6 @@ jobs:
             release/asknever-*-firefox.xpi \
             release/asknever-*-safari.zip \
             release/SHA256SUMS \
+            release/CONTENT_SHA256SUMS \
             --title "AskNever ${TAG}" \
             --notes-file /tmp/release-notes.md

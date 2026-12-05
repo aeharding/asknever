@@ -138,12 +138,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   ];
 
   const sumLines = [];
+  const contentLines = [];
   for (const { target, file } of bundles) {
+    const srcDir = resolve(ROOT, "dist", target);
     const outPath = resolve(RELEASE_DIR, file);
-    const sha = buildDeterministicZip(resolve(ROOT, "dist", target), outPath, epochSec);
+    const sha = buildDeterministicZip(srcDir, outPath, epochSec);
     sumLines.push(`${sha}  ${file}`);
     console.log(`${sha}  release/${file}`);
+    for (const { rel, full } of collectFiles(srcDir)) {
+      const fsha = createHash("sha256").update(readFileSync(full)).digest("hex");
+      contentLines.push(`${fsha}  ${target}/${rel}`);
+    }
   }
 
   writeFileSync(resolve(RELEASE_DIR, "SHA256SUMS"), sumLines.join("\n") + "\n");
+  writeFileSync(resolve(RELEASE_DIR, "CONTENT_SHA256SUMS"), contentLines.join("\n") + "\n");
 }

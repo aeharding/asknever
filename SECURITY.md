@@ -16,4 +16,4 @@ Because AskNever operates on login and authentication origins (`http://*/*`, `ht
 6. **Reproducible, attested supply chain:**
    - All GitHub Actions are pinned to full 40-character commit SHAs with `persist-credentials: false`, minimal `permissions`, and `npm ci --ignore-scripts`.
    - `scripts/package.mjs` generates deterministic ZIP/XPI archives (sorted POSIX paths, `SOURCE_DATE_EPOCH` timestamps, fixed `0644` mode, zero extra fields), verified by `npm run verify:repro` in CI.
-   - Tagged releases attach SLSA Build Provenance attestations (`actions/attest-build-provenance`) for all 3 browser archives and `SHA256SUMS`, anchored by GitHub Immutable Releases.
+   - Tagged releases attach SLSA Build Provenance attestations (`actions/attest-build-provenance`) for all 3 browser archives, `SHA256SUMS`, and per-file `CONTENT_SHA256SUMS` (for verifying Mozilla AMO / Chrome Web Store re-signed packages), anchored by GitHub Immutable Releases.

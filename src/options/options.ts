@@ -165,6 +165,11 @@ async function init(): Promise<void> {
   importFile.addEventListener("change", async () => {
     const file = importFile.files?.[0];
     if (!file) return;
+    if (file.size > 262_144) {
+      flashStatus("File too large (max 256 KB)");
+      importFile.value = "";
+      return;
+    }
     try {
       const parsed = JSON.parse(await file.text());
       await persist(sanitizeSettings(parsed), "Imported settings!");
