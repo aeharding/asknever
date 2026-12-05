@@ -28,88 +28,93 @@ function pngChunk(type, data) {
 }
 
 function renderIconPng(size) {
-  // Draw a clean dark-indigo rounded badge with a crisp white key silhouette & rose slash
+  // 4x4 supersampled vibrant rose badge (#e11d48 -> #be123c) with an oversized,
+  // high-contrast white key silhouette and crisp diagonal slash — legible even at 16px.
   const pixels = Buffer.alloc(size * (size * 4 + 1));
-  const r = size * 0.22;
-  const cx = size / 2;
-  const cy = size / 2;
+  const SS = 4;
 
-  const setPixel = (x, y, red, green, blue, alpha) => {
-    const off = y * (size * 4 + 1) + 1 + x * 4;
-    pixels[off] = red;
-    pixels[off + 1] = green;
-    pixels[off + 2] = blue;
-    pixels[off + 3] = alpha;
-  };
+  function sample(u, v) {
+    // u, v in [-1, 1]
+    // Full-bleed rounded square (small 4% margin so it fills the toolbar slot cleanly)
+    const half = 0.94;
+    const rad = 0.36;
+    const dx = Math.max(Math.abs(u) - (half - rad), 0);
+    const dy = Math.max(Math.abs(v) - (half - rad), 0);
+    if (Math.hypot(dx, dy) > rad) return [0, 0, 0, 0];
 
-  const blend = (bg, fg, a) => Math.round(bg * (1 - a) + fg * a);
+    // Vibrant rose-red gradient (pops on both light and dark browser toolbars)
+    const t = (v + 1) * 0.5;
+    let R = Math.round(235 - t * 38); // #eb1e4c -> #c5133d
+    let G = Math.round(30 - t * 12);
+    let B = Math.round(76 - t * 18);
+
+    // Oversized horizontal chunky white key (SF Symbols key.slash.fill proportions)
+    const hBow = Math.hypot(u + 0.42, v);
+    const keyHit =
+      (hBow <= 0.32 && hBow >= 0.13) ||
+      (u >= -0.14 && u <= 0.74 && Math.abs(v) <= 0.105) ||
+      (u >= 0.32 && u <= 0.46 && v >= 0.06 && v <= 0.34) ||
+      (u >= 0.58 && u <= 0.72 && v >= 0.06 && v <= 0.28);
+
+    if (keyHit) {
+      R = 255;
+      G = 255;
+      B = 255;
+    }
+
+    // Crisp white rounded-cap diagonal slash with rose cutout halo (SF Symbols style)
+    const dSlash = Math.abs(u - v) * Math.SQRT1_2;
+    const along = Math.abs(u + v) * Math.SQRT1_2;
+    const capDist = Math.hypot(dSlash, Math.max(along - 0.68, 0));
+    if (capDist <= 0.075) {
+      R = 255;
+      G = 255;
+      B = 255;
+    } else if (capDist <= 0.145) {
+      R = Math.round(235 - t * 38);
+      G = Math.round(30 - t * 12);
+      B = Math.round(76 - t * 18);
+    }
+
+    return [R, G, B, 255];
+  }
 
   for (let y = 0; y < size; y++) {
-    pixels[y * (size * 4 + 1)] = 0; // filter type None
+    pixels[y * (size * 4 + 1)] = 0;
     for (let x = 0; x < size; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-
-      // Signed distance to rounded rect
-      const dx = Math.max(Math.abs(px - cx) - (size / 2 - r - 0.5), 0);
-      const dy = Math.max(Math.abs(py - cy) - (size / 2 - r - 0.5), 0);
-      const distRect = Math.hypot(dx, dy) - r;
-      if (distRect > 1) {
-        setPixel(x, y, 0, 0, 0, 0);
-        continue;
-      }
-
-      const bgAlpha = Math.max(0, Math.min(1, 0.5 - distRect));
-      // Subtle vertical gradient (#18181b -> #27272a)
-      const t = py / size;
-      let R = Math.round(24 + t * 18);
-      let G = Math.round(24 + t * 18);
-      let B = Math.round(30 + t * 24);
-
-      // Normalized coordinates [-1, 1]
-      const nx = (px - cx) / (size * 0.5);
-      const ny = (py - cy) / (size * 0.5);
-
-      // Key bow (ring centered at (-0.26, 0))
-      const dBow = Math.hypot(nx + 0.26, ny);
-      const inBow = dBow <= 0.27 && dBow >= 0.12;
-      // Key shaft (horizontal bar from -0.02 to +0.52)
-      const inShaft = nx >= -0.02 && nx <= 0.52 && Math.abs(ny) <= 0.065;
-      // Key teeth
-      const inTooth1 = nx >= 0.24 && nx <= 0.34 && ny >= 0.04 && ny <= 0.22;
-      const inTooth2 = nx >= 0.40 && nx <= 0.50 && ny >= 0.04 && ny <= 0.18;
-
-      if (inBow || inShaft || inTooth1 || inTooth2) {
-        R = 244;
-        G = 244;
-        B = 248;
-      }
-
-      // Diagonal "muted" slash (#f43f5e rose) from (-0.54, -0.54) to (0.54, 0.54)
-      const dSlash = Math.abs(nx - ny) / Math.SQRT2;
-      const along = (nx + ny) / Math.SQRT2;
-      if (Math.abs(along) <= 0.72) {
-        if (dSlash <= 0.085) {
-          R = 244;
-          G = 63;
-          B = 94;
-        } else if (dSlash <= 0.135) {
-          // Dark halo around slash for legibility at 16px
-          R = blend(R, 24, 0.85);
-          G = blend(G, 24, 0.85);
-          B = blend(B, 30, 0.85);
+      let rSum = 0, gSum = 0, bSum = 0, aSum = 0;
+      for (let sy = 0; sy < SS; sy++) {
+        for (let sx = 0; sx < SS; sx++) {
+          const u = ((x + (sx + 0.5) / SS) / size) * 2 - 1;
+          const v = ((y + (sy + 0.5) / SS) / size) * 2 - 1;
+          const [sr, sg, sb, sa] = sample(u, v);
+          rSum += sr * sa;
+          gSum += sg * sa;
+          bSum += sb * sa;
+          aSum += sa;
         }
       }
-
-      setPixel(x, y, R, G, B, Math.round(bgAlpha * 255));
+      const off = y * (size * 4 + 1) + 1 + x * 4;
+      const alpha = aSum / (SS * SS);
+      if (alpha > 0) {
+        pixels[off] = Math.round(rSum / aSum);
+        pixels[off + 1] = Math.round(gSum / aSum);
+        pixels[off + 2] = Math.round(bSum / aSum);
+        pixels[off + 3] = Math.round(alpha);
+      } else {
+        pixels[off] = 0;
+        pixels[off + 1] = 0;
+        pixels[off + 2] = 0;
+        pixels[off + 3] = 0;
+      }
     }
   }
 
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
