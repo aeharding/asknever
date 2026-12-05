@@ -27,56 +27,40 @@ function pngChunk(type, data) {
   return Buffer.concat([len, tag, data, crcBuf]);
 }
 
+function sdSeg(px, py, ax, ay, bx, by) {
+  const pax = px - ax;
+  const pay = py - ay;
+  const bax = bx - ax;
+  const bay = by - ay;
+  const h = Math.max(0, Math.min(1, (pax * bax + pay * bay) / (bax * bax + bay * bay)));
+  return Math.hypot(pax - bax * h, pay - bay * h);
+}
+
 function renderIconPng(size) {
-  // 4x4 supersampled vibrant rose badge (#e11d48 -> #be123c) with an oversized,
-  // high-contrast white key silhouette and crisp diagonal slash — legible even at 16px.
+  // 4x4 supersampled full-bleed diagonal key with crisp dark outline + bold rose slash
+  // on a transparent canvas — instantly recognizable as a slashed key even at 16px
+  // on both light and dark browser toolbars.
   const pixels = Buffer.alloc(size * (size * 4 + 1));
   const SS = 4;
 
   function sample(u, v) {
-    // u, v in [-1, 1]
-    // Full-bleed rounded square (small 4% margin so it fills the toolbar slot cleanly)
-    const half = 0.94;
-    const rad = 0.36;
-    const dx = Math.max(Math.abs(u) - (half - rad), 0);
-    const dy = Math.max(Math.abs(v) - (half - rad), 0);
-    if (Math.hypot(dx, dy) > rad) return [0, 0, 0, 0];
+    // Diagonal key from bottom-left to top-right
+    const kx = (u - v) * Math.SQRT1_2;
+    const ky = (u + v) * Math.SQRT1_2;
 
-    // Vibrant rose-red gradient (pops on both light and dark browser toolbars)
-    const t = (v + 1) * 0.5;
-    let R = Math.round(235 - t * 38); // #eb1e4c -> #c5133d
-    let G = Math.round(30 - t * 12);
-    let B = Math.round(76 - t * 18);
+    const dBow = Math.abs(Math.hypot(kx + 0.48, ky) - 0.28) - 0.115;
+    const dShaft = sdSeg(kx, ky, -0.14, 0, 0.78, 0) - 0.105;
+    const dT1 = sdSeg(kx, ky, 0.36, 0.04, 0.36, 0.31) - 0.095;
+    const dT2 = sdSeg(kx, ky, 0.66, 0.04, 0.66, 0.27) - 0.095;
+    const dKey = Math.min(dBow, dShaft, dT1, dT2);
 
-    // Oversized horizontal chunky white key (SF Symbols key.slash.fill proportions)
-    const hBow = Math.hypot(u + 0.42, v);
-    const keyHit =
-      (hBow <= 0.32 && hBow >= 0.13) ||
-      (u >= -0.14 && u <= 0.74 && Math.abs(v) <= 0.105) ||
-      (u >= 0.32 && u <= 0.46 && v >= 0.06 && v <= 0.34) ||
-      (u >= 0.58 && u <= 0.72 && v >= 0.06 && v <= 0.28);
+    const dSlash = sdSeg(u, v, -0.78, -0.78, 0.78, 0.78) - 0.115;
 
-    if (keyHit) {
-      R = 255;
-      G = 255;
-      B = 255;
-    }
-
-    // Crisp white rounded-cap diagonal slash with rose cutout halo (SF Symbols style)
-    const dSlash = Math.abs(u - v) * Math.SQRT1_2;
-    const along = Math.abs(u + v) * Math.SQRT1_2;
-    const capDist = Math.hypot(dSlash, Math.max(along - 0.68, 0));
-    if (capDist <= 0.075) {
-      R = 255;
-      G = 255;
-      B = 255;
-    } else if (capDist <= 0.145) {
-      R = Math.round(235 - t * 38);
-      G = Math.round(30 - t * 12);
-      B = Math.round(76 - t * 18);
-    }
-
-    return [R, G, B, 255];
+    if (dSlash <= 0) return [225, 29, 72, 255]; // #e11d48 rose-red slash
+    if (dSlash <= 0.075 && dKey <= 0.085) return [0, 0, 0, 0]; // crisp cutout gap
+    if (dKey <= 0) return [250, 250, 252, 255]; // bright white key fill
+    if (dKey <= 0.085) return [24, 24, 30, 255]; // dark outline for light toolbars
+    return [0, 0, 0, 0];
   }
 
   for (let y = 0; y < size; y++) {
