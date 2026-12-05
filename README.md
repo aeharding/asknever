@@ -10,11 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://chromewebstore.google.com/detail/ppjejbkdbifdkhndflncgdpcnjgnidhj"><strong>Chrome Web Store</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://addons.mozilla.org/firefox/addon/asknever/"><strong>Firefox Add-ons</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://apps.apple.com/app/id6843465397"><strong>Safari (macOS &amp; iOS)</strong></a> <em>(awaiting App Review)</em>
+  <a href="https://chromewebstore.google.com/detail/ppjejbkdbifdkhndflncgdpcnjgnidhj"><img src="./assets/badges/chrome-web-store.svg" alt="Available in the Chrome Web Store" height="44" /></a>
+  &nbsp;
+  <a href="https://addons.mozilla.org/firefox/addon/asknever/"><img src="./assets/badges/firefox-addons.svg" alt="Get the Add-on for Firefox" height="44" /></a>
+  &nbsp;
+  <a href="https://apps.apple.com/app/id6843465397"><img src="./assets/badges/app-store.svg" alt="Download on the App Store (macOS & iOS)" height="44" /></a>
+</p>
+<p align="center">
+  <sub>Safari (macOS &amp; iOS) App Store listing is currently awaiting App Review.</sub>
 </p>
 
 ---
