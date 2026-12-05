@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AskNever — Settings &amp; Site Lists</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <div class="brand">
+          <img src="icons/icon-48.png" alt="" width="36" height="36" class="logo" />
+          <div>
+            <h1>AskNever</h1>
+            <p class="subtitle">I decide when and where to use passkeys. Not you.</p>
+          </div>
+        </div>
+        <span id="save-status" class="status"></span>
+      </header>
+
+      <section class="card">
+        <h2>Global Policy</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label>List Mode</label>
+            <div class="radio-group">
+              <label class="radio-card">
+                <input type="radio" name="mode" value="whitelist" />
+                <div>
+                  <strong>Whitelist (Default Quiet)</strong>
+                  <span>Silence passkey nags everywhere except sites you explicitly allow.</span>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="mode" value="blacklist" />
+                <div>
+                  <strong>Blacklist (Opt-In Silence)</strong>
+                  <span>Allow WebAuthn everywhere except sites you add to your blocklist (zero code injected elsewhere).</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Default WebAuthn API Level</label>
+            <div class="radio-group">
+              <label class="radio-card">
+                <input type="radio" name="defaultLevel" value="quiet" />
+                <div>
+                  <strong>Quiet (Recommended)</strong>
+                  <span>Returns <code>false</code> for enrollment/platform/conditional probes and blocks <code>credentials.create()</code>. Explicit passkey sign-in (<code>credentials.get</code>) still works.</span>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="defaultLevel" value="strict" />
+                <div>
+                  <strong>Strict</strong>
+                  <span>Hides <code>window.PublicKeyCredential</code> and blocks all WebAuthn calls completely.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="list-heading">Whitelisted Sites</h2>
+            <p id="list-desc" class="muted"></p>
+          </div>
+        </div>
+
+        <form id="add-form" class="add-row">
+          <input
+            type="text"
+            id="domain-input"
+            placeholder="example.com, *.google.com, or id.home.arpa"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <label class="check">
+            <input type="checkbox" id="subdomains-check" checked />
+            <span>Include subdomains</span>
+          </label>
+          <select id="level-select" class="hidden" aria-label="API level">
+            <option value="quiet">Quiet</option>
+            <option value="strict">Strict</option>
+          </select>
+          <button type="submit" class="btn primary">Add Site</button>
+        </form>
+        <p id="input-error" class="error hidden"></p>
+
+        <ul id="rules-list" class="rules-list"></ul>
+      </section>
+
+      <section id="overrides-card" class="card">
+        <h2>Per-Site Strict / Quiet Overrides</h2>
+        <p class="muted">
+          In Whitelist mode, you can force specific stubborn sites to use <strong>Strict</strong> (or <strong>Quiet</strong>) instead of your global default.
+        </p>
+        <form id="override-form" class="add-row">
+          <input
+            type="text"
+            id="override-input"
+            placeholder="accounts.google.com or *.paypal.com"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <label class="check">
+            <input type="checkbox" id="override-subdomains" checked />
+            <span>Include subdomains</span>
+          </label>
+          <select id="override-level" aria-label="Override level">
+            <option value="strict">Strict</option>
+            <option value="quiet">Quiet</option>
+          </select>
+          <button type="submit" class="btn secondary">Add Override</button>
+        </form>
+        <ul id="overrides-list" class="rules-list"></ul>
+      </section>
+
+      <section id="temp-card" class="card hidden">
+        <h2>Active Temporary Allows</h2>
+        <ul id="temp-list" class="rules-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Import / Export Settings</h2>
+        <p class="muted">Sync your AskNever whitelist/blacklist across Chrome, Firefox, and Safari with a plain JSON file.</p>
+        <div class="row-gap">
+          <button type="button" id="export-btn" class="btn secondary">Export JSON</button>
+          <button type="button" id="import-btn" class="btn secondary">Import JSON</button>
+          <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+        </div>
+      </section>
+    </main>
+
+    <script src="options.js"></script>
+  </body>
+</html>

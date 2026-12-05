@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AskNever</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon-32.png" alt="" class="logo" width="24" height="24" />
+          <div>
+            <h1>AskNever</h1>
+            <p class="tagline">I decide when to use passkeys.</p>
+          </div>
+        </div>
+        <label class="switch" title="Enable or pause AskNever globally">
+          <input type="checkbox" id="master-toggle" />
+          <span class="slider"></span>
+        </label>
+      </header>
+
+      <section id="site-card" class="card">
+        <div class="site-top">
+          <div class="host-wrap">
+            <span id="site-host" class="host">—</span>
+            <span id="site-badge" class="pill">—</span>
+          </div>
+        </div>
+
+        <div id="scope-row" class="scope-row hidden">
+          <span class="label">Scope:</span>
+          <div class="segmented small">
+            <button type="button" id="scope-exact" class="seg-btn active"></button>
+            <button type="button" id="scope-base" class="seg-btn"></button>
+          </div>
+        </div>
+
+        <div id="site-actions" class="actions">
+          <button type="button" id="primary-btn" class="btn primary"></button>
+          <button type="button" id="temp-btn" class="btn secondary">Allow 10m</button>
+        </div>
+
+        <div id="level-row" class="level-row hidden">
+          <span class="label">API Policy:</span>
+          <div class="segmented small">
+            <button type="button" id="level-quiet" class="seg-btn" title="Silence probes, autofill &amp; passkey creation; keep explicit sign-in working">Quiet</button>
+            <button type="button" id="level-strict" class="seg-btn" title="Hide PublicKeyCredential completely on this site">Strict</button>
+          </div>
+        </div>
+
+        <p id="reload-hint" class="hint hidden">Reloading tab to apply WebAuthn policy…</p>
+      </section>
+
+      <section id="non-http-card" class="card muted hidden">
+        <p>AskNever only runs on <code>http://</code> and <code>https://</code> pages.</p>
+      </section>
+
+      <section id="activity-card" class="card">
+        <div class="card-head">
+          <span class="section-title">Silenced on this tab</span>
+          <span id="intercept-total" class="count">0</span>
+        </div>
+        <div id="intercept-list" class="api-list">
+          <span class="empty">No WebAuthn nag probes detected yet.</span>
+        </div>
+      </section>
+
+      <section class="mode-bar">
+        <div class="mode-wrap">
+          <span class="label">Mode</span>
+          <div class="segmented">
+            <button type="button" id="mode-whitelist" class="seg-btn" title="Silence nags everywhere except allowed sites">Whitelist</button>
+            <button type="button" id="mode-blacklist" class="seg-btn" title="Allow everywhere except silenced sites">Blacklist</button>
+          </div>
+        </div>
+        <button type="button" id="open-options" class="link-btn">Lists &amp; Settings →</button>
+      </section>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

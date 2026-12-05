@@ -1,0 +1,20 @@
+{
+  "name": "asknever",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Stop passkey nags at the WebAuthn API layer — zero DOM/CSS blocking, customizable whitelist/blacklist, Chrome + Firefox + Safari.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "clean": "rm -rf dist release"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

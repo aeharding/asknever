@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AskNever — Live WebAuthn API Test Bench</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; background: #111114; color: #f4f4f5; }
+      h1 { margin: 0 0 4px; }
+      p.sub { color: #a1a1aa; margin: 0 0 20px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 18px; }
+      button { padding: 10px 12px; border-radius: 8px; border: 1px solid #2c2c36; background: #1c1c24; color: #f4f4f5; font-weight: 600; cursor: pointer; text-align: left; }
+      button:hover { border-color: #f43f5e; }
+      pre { background: #18181f; border: 1px solid #2c2c36; border-radius: 10px; padding: 14px; overflow: auto; font-size: 12.5px; min-height: 180px; }
+    </style>
+  </head>
+  <body>
+    <h1>AskNever — Live WebAuthn Probe Bench</h1>
+    <p class="sub">Serve on <code>http://localhost:8080</code> (e.g. <code>python3 -m http.server 8080 -d test-page</code>) and test Quiet vs Strict vs Allowed modes.</p>
+    <div class="grid">
+      <button id="btn-all">Run All Capability Probes</button>
+      <button id="btn-create">Simulate Passkey Nag (credentials.create)</button>
+      <button id="btn-cond-get">Simulate Autofill Nag (conditional get)</button>
+      <button id="btn-exp-get">Simulate Explicit Sign-In (credentials.get)</button>
+    </div>
+    <pre id="out">Click a button to probe the browser's WebAuthn APIs...</pre>
+    <script>
+      const out = document.getElementById("out");
+      const log = (line) => { out.textContent += (out.textContent ? "\n" : "") + line; };
+
+      document.getElementById("btn-all").onclick = async () => {
+        out.textContent = "";
+        log("typeof PublicKeyCredential: " + typeof window.PublicKeyCredential);
+        if (typeof window.PublicKeyCredential === "undefined") {
+          log("-> WebAuthn completely hidden (Strict mode or unsupported browser).");
+          return;
+        }
+        try {
+          log("isUserVerifyingPlatformAuthenticatorAvailable(): " + await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+        } catch (e) { log("isUVPAA error: " + e); }
+        try {
+          log("isConditionalMediationAvailable(): " + await PublicKeyCredential.isConditionalMediationAvailable());
+        } catch (e) { log("isConditionalMediation error: " + e); }
+        if (typeof PublicKeyCredential.getClientCapabilities === "function") {
+          try {
+            log("getClientCapabilities(): " + JSON.stringify(await PublicKeyCredential.getClientCapabilities(), null, 2));
+          } catch (e) { log("getClientCapabilities error: " + e); }
+        } else {
+          log("getClientCapabilities(): not implemented in this browser");
+        }
+      };
+
+      const dummyChallenge = new Uint8Array(32);
+
+      document.getElementById("btn-create").onclick = async () => {
+        out.textContent = "";
+        try {
+          await navigator.credentials.create({
+            publicKey: {
+              challenge: dummyChallenge,
+              rp: { name: "AskNever Test", id: location.hostname },
+              user: { id: new Uint8Array([1, 2, 3]), name: "test@example.com", displayName: "Test" },
+              pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+            },
+          });
+          log("credentials.create() resolved (UNBLOCKED)");
+        } catch (e) {
+          log("credentials.create() rejected: " + e.name + " — " + e.message);
+        }
+      };
+
+      document.getElementById("btn-cond-get").onclick = async () => {
+        out.textContent = "";
+        try {
+          await navigator.credentials.get({
+            mediation: "conditional",
+            publicKey: { challenge: dummyChallenge, rpId: location.hostname },
+          });
+          log("credentials.get(conditional) resolved");
+        } catch (e) {
+          log("credentials.get(conditional) rejected: " + e.name + " — " + e.message);
+        }
+      };
+
+      document.getElementById("btn-exp-get").onclick = async () => {
+        out.textContent = "";
+        try {
+          await navigator.credentials.get({
+            publicKey: { challenge: dummyChallenge, rpId: location.hostname },
+          });
+          log("credentials.get(explicit) resolved");
+        } catch (e) {
+          log("credentials.get(explicit) rejected: " + e.name + " — " + e.message);
+        }
+      };
+    </script>
+  </body>
+</html>
