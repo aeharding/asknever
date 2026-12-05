@@ -10,6 +10,10 @@ Because AskNever operates on login and authentication origins (`http://*/*`, `ht
 5. **Zero injection where unneeded:**
    - In **Blacklist mode**, `scripting.registerContentScripts` registers *only* on explicitly listed origins (zero bytes injected anywhere else).
    - In **Whitelist mode**, allowed sites and active temporary bypasses are excluded via `excludeMatches` so the browser itself skips injection before page parse.
+6. **Reproducible, attested supply chain:**
+   - All GitHub Actions are pinned to full 40-character commit SHAs with `persist-credentials: false`, minimal `permissions`, and `npm ci --ignore-scripts`.
+   - `scripts/package.mjs` generates deterministic ZIP/XPI archives (sorted POSIX paths, `SOURCE_DATE_EPOCH` timestamps, fixed `0644` mode, zero extra fields), verified by `npm run verify:repro` in CI.
+   - Tagged releases attach SLSA Build Provenance attestations (`actions/attest-build-provenance`) for all 3 browser archives and `SHA256SUMS`.
 
 ## Threat Model Notes
 - **Page-side `CustomEvent` spoofing:** The `MAIN`-world guard dispatches a `CustomEvent("asknever:intercept")` to the `ISOLATED`-world bridge solely to increment the cosmetic per-tab badge counter (capped at `999`). A malicious page dispatching synthetic events cannot modify settings, bypass policy, or access extension storage/APIs.

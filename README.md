@@ -82,6 +82,21 @@ This builds three ready-to-load browser bundles:
 
 ---
 
+## Verifying Attestations & Reproducing Builds
+
+Every tagged release is designed for **GitHub Immutable Releases** with **SLSA Build Provenance attestations** (`actions/attest-build-provenance`), SHA-pinned CI workflows, and **bit-for-bit deterministic** `.zip`/`.xpi` archives (zero timestamps, zero UID/GID metadata, sorted POSIX entries, unminified readable JS).
+
+```bash
+# 1. Verify the immutable release & SLSA provenance (example for v0.1.0)
+gh release verify v0.1.0 -R aeharding/asknever
+gh attestation verify asknever-0.1.0-firefox.xpi --repo aeharding/asknever --signer-workflow aeharding/asknever/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
+
+# 2. Reproduce bit-for-bit locally and compare SHA-256
+npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c SHA256SUMS)
+```
+
+---
+
 ## Try It Live (Local WebAuthn Probe Bench)
 
 Serve the included probe page locally and test **Quiet**, **Strict**, and **Whitelisted** modes in real time:

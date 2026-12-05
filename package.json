@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "verify:repro": "node scripts/verify-repro.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "clean": "rm -rf dist release"
