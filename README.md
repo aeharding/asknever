@@ -44,12 +44,19 @@ npm ci --ignore-scripts && npm run build
 - **Firefox:** `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `dist/firefox/manifest.json` *(or package `release/*.xpi` with `npm run package`)*
 - **Safari (macOS & iOS):** Run `./scripts/build-safari.sh` on macOS and build `safari-xcode/AskNever/AskNever.xcodeproj` in Xcode.
 
-## Verify & Reproduce
+## Verify & Audit
 
 Releases are **immutable**, **SLSA-attested**, and **bit-for-bit reproducible** (`npm run verify:repro`):
 
 ```bash
+# 1. Verify the immutable GitHub release & SLSA provenance of CONTENT_SHA256SUMS
 gh release verify v0.1.0 -R aeharding/asknever
+gh attestation verify CONTENT_SHA256SUMS --repo aeharding/asknever --signer-workflow aeharding/asknever/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
+
+# 2. Audit an installed Firefox AMO .xpi (or unpacked Chrome/Firefox folder) against CONTENT_SHA256SUMS
+unzip -q /path/to/asknever@harding.dev.xpi -d /tmp/audit/firefox && (cd /tmp/audit && grep '^.\+  firefox/' /path/to/CONTENT_SHA256SUMS | sha256sum -c -)
+
+# 3. Reproduce the exact archives locally from git source
 npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c SHA256SUMS)
 ```
 
