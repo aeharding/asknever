@@ -55,7 +55,7 @@ gh release download v0.1.0 -R aeharding/asknever -p CONTENT_SHA256SUMS -O /tmp/C
 gh attestation verify /tmp/CONTENT_SHA256SUMS --repo aeharding/asknever --signer-workflow aeharding/asknever/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
 
 # 2. Audit an installed Firefox .xpi against the attested CONTENT_SHA256SUMS
-rm -rf /tmp/audit/firefox && unzip -q /path/to/asknever@harding.dev.xpi -d /tmp/audit/firefox && (cd /tmp/audit && grep '  firefox/' /tmp/CONTENT_SHA256SUMS | sha256sum -c -)
+rm -rf /tmp/audit/firefox && mkdir -p /tmp/audit/firefox && unzip -q /path/to/asknever@harding.dev.xpi -d /tmp/audit/firefox && (cd /tmp/audit && grep '  firefox/' /tmp/CONTENT_SHA256SUMS | sha256sum -c -)
 
 # 3. Reproduce the exact release archives locally and compare against GitHub's SHA256SUMS
 gh release download v0.1.0 -R aeharding/asknever -p SHA256SUMS -O /tmp/release.SHA256SUMS && npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c /tmp/release.SHA256SUMS)
