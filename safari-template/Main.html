@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>AskNever</title>
+    <link rel="stylesheet" href="../Style.css">
+    <script src="../Script.js" defer></script>
+</head>
+<body>
+    <main class="shell">
+        <header class="hero">
+            <div class="icon-frame">
+                <img src="../Icon.png" width="64" height="64" alt="AskNever Icon">
+            </div>
+            <h1>AskNever</h1>
+            <p class="tagline">I decide when and where to use passkeys. Not you.</p>
+            <div class="status-row platform-mac">
+                <span class="status-pill state-on">Enabled in Safari</span>
+                <span class="status-pill state-off">Not Enabled in Safari</span>
+                <span class="status-pill state-unknown">Safari Extension</span>
+            </div>
+        </header>
+
+        <section class="card">
+            <h2 class="card-title">Quick Setup</h2>
+
+            <ol class="steps platform-mac">
+                <li>
+                    <span class="step-num">1</span>
+                    <div>
+                        <strong>Open Safari Extensions</strong>
+                        <p class="state-unknown">Open <strong>Safari → Settings → Extensions</strong> or click the button below.</p>
+                        <p class="state-off">AskNever is currently off. Open <strong>Safari → Settings → Extensions</strong> to turn it on.</p>
+                        <p class="state-on">AskNever is enabled. You can manage it anytime in <strong>Safari → Settings → Extensions</strong>.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-num">2</span>
+                    <div>
+                        <strong>Enable AskNever</strong>
+                        <p>Turn on the <strong>AskNever</strong> checkbox in the sidebar.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-num">3</span>
+                    <div>
+                        <strong>Grant Website Access</strong>
+                        <p>Click <strong>Always Allow on Every Website…</strong> so AskNever can disable passkey nags before login pages load.</p>
+                    </div>
+                </li>
+            </ol>
+
+            <ol class="steps platform-ios">
+                <li>
+                    <span class="step-num">1</span>
+                    <div>
+                        <strong>Open Settings</strong>
+                        <p>Go to <strong>Settings → Apps → Safari → Extensions → AskNever</strong>.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-num">2</span>
+                    <div>
+                        <strong>Turn On Extension</strong>
+                        <p>Enable <strong>Allow Extension</strong> for AskNever.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-num">3</span>
+                    <div>
+                        <strong>Allow All Websites</strong>
+                        <p>Set <strong>All Websites</strong> to <strong>Allow</strong> so AskNever can silence passkey prompts before pages load.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-num">4</span>
+                    <div>
+                        <strong>Control Per Site in Safari</strong>
+                        <p>Tap the Safari toolbar menu to choose <strong>Allow 10m</strong>, add a site rule, or switch between Whitelist and Blacklist mode.</p>
+                    </div>
+                </li>
+            </ol>
+
+            <button type="button" class="btn primary platform-mac open-preferences">Quit and Open Safari Extensions Preferences…</button>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">How It Works</h2>
+            <ul class="features">
+                <li>
+                    <span class="dot" aria-hidden="true"></span>
+                    <div>
+                        <strong>API-level, zero content blocking</strong>
+                        <p>Disables Safari’s WebAuthn API on non-allowed sites without touching page HTML, CSS, cookies, or passwords.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="dot" aria-hidden="true"></span>
+                    <div>
+                        <strong>Whitelist, Blacklist &amp; Allow 10m</strong>
+                        <p>Stay quiet everywhere by default, unlock a site for 10 minutes when enrolling a passkey, or sync rules via JSON.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="dot" aria-hidden="true"></span>
+                    <div>
+                        <strong>100% local &amp; zero network access</strong>
+                        <p>No accounts, no analytics, and no network connections — enforced by strict CSP and App Sandbox.</p>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+        <footer class="footer">AskNever v0.1.0 · MIT Open Source · Zero Telemetry</footer>
+    </main>
+</body>
+</html>

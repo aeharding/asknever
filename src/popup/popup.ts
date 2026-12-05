@@ -165,7 +165,8 @@ async function init(): Promise<void> {
     try {
       const u = new URL(activeTab.url);
       if (u.protocol === "http:" || u.protocol === "https:") {
-        currentOrigin = `${u.origin}/*`;
+        // WebExtension match patterns forbid port numbers; use hostname without port.
+        currentOrigin = `${u.protocol}//${u.hostname}/*`;
       }
     } catch {
       currentOrigin = null;
@@ -175,9 +176,13 @@ async function init(): Promise<void> {
   useBaseScope = Boolean(currentBase);
 
   if (currentOrigin && ext.permissions?.contains) {
-    hasOriginPermission = await ext.permissions
-      .contains({ origins: [currentOrigin] })
-      .catch(() => true);
+    try {
+      hasOriginPermission = await ext.permissions
+        .contains({ origins: [currentOrigin] })
+        .catch(() => true);
+    } catch {
+      hasOriginPermission = true;
+    }
   }
 
   const res = await ext.runtime.sendMessage({ type: "GET_SETTINGS" });

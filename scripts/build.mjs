@@ -169,6 +169,9 @@ function makeManifest(target) {
       },
     };
   } else if (target === "safari") {
+    // App Store Connect enforces <= 112 chars for Safari manifest.json description
+    base.description =
+      "Silence passkey nags at the WebAuthn API layer. Zero DOM/CSS blocking. Customizable whitelist or blacklist.";
     // Non-persistent event page works seamlessly across macOS & iOS Safari 18+
     base.background = {
       scripts: ["background.js"],

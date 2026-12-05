@@ -21,4 +21,6 @@ xcrun safari-web-extension-converter "$DIST_SAFARI" \
   --no-open \
   --force
 
-echo "Generated macOS + iOS Safari Web Extension project at: $OUT_DIR"
+node "$SCRIPT_DIR/configure-safari-xcode.mjs" "$OUT_DIR"
+
+echo "Generated and configured macOS + iOS Safari Web Extension project at: $OUT_DIR"
