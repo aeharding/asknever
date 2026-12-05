@@ -1,104 +1,62 @@
-# AskNever
+<p align="center">
+  <img src="./assets/icon.png" alt="AskNever logo" width="84" height="84" />
+</p>
 
-> **I decide when and where to use passkeys. Not you.**
+<h1 align="center">AskNever</h1>
 
-Passkeys are great. What's exhausting is every website on Earth ambushing you with **"Simplify your sign-in — Create a passkey!"** modals where the only escape hatch is **"Ask me later."**
-
-*Later* means tomorrow. And next Tuesday. And every single login until you misclick.
-
-**AskNever** is a tiny, zero-telemetry WebExtension for **Chrome, Firefox, and Safari (macOS + iOS)** that disables the **WebAuthn API** on sites you haven't opted into — with **zero DOM/CSS content blocking**, zero brittle selector lists, zero extension fingerprinting, and customizable **Whitelist** or **Blacklist** mode.
-
----
-
-## Philosophy
-
-- **Pro-passkey, anti-nag.** Use passkeys on the accounts you trust, with the password manager or hardware key *you* choose, on *your* schedule.
-- **Zero DOM or CSS blocking.** AskNever never reads a page's HTML, hides elements, or clicks buttons. It simply disables `PublicKeyCredential` and WebAuthn `navigator.credentials` calls so sites see a browser with WebAuthn turned off.
-- **Indistinguishable from native.** Zero `"AskNever"` strings in error messages, zero global symbols on `window`, zero custom DOM events, zero `ISOLATED`-world bridge scripts.
-- **Less code = more auditable.** One ~50-line `MAIN`-world guard, zero runtime dependencies, zero network access (`connect-src 'none'`), unminified readable build output.
+<p align="center">
+  <strong>I decide when and where to use passkeys. Not you.</strong><br/>
+  Stop passkey enrollment nags at the WebAuthn API layer — Chrome, Firefox, and Safari.
+</p>
 
 ---
+
+Passkeys are great. What's exhausting is every login ambushing you with *"Create a passkey!"* modals where the only way out is **"Ask me later."**
+
+**AskNever** turns off the browser's WebAuthn API on sites you haven't opted into. No CSS hacks, no content blocking, no brittle site lists — sites simply see a browser with WebAuthn turned off until *you* allow them.
+
+## Highlights
+
+- **API-level, zero content blocking:** Never touches DOM, HTML, or CSS.
+- **Whitelist or Blacklist:** Default off everywhere (*Whitelist*) or silence specific naggers (*Blacklist*), with exact-host or `*.domain` rules and JSON import/export.
+- **Allow 10m:** Unlock WebAuthn for 10 minutes when *you* choose to enroll a passkey — auto-re-locks when you're done.
+- **Stealthy & auditable:** ~89 lines of injected JS, zero runtime deps, zero network calls (`connect-src 'none'`), and zero extension strings or globals exposed to pages.
+- **Cross-browser from day one:** Builds for **Chrome**, **Firefox**, and **Safari (macOS + iOS)**.
 
 ## How It Works
 
-AskNever uses Manifest V3's `scripting.registerContentScripts({ world: "MAIN", runAt: "document_start" })` (supported natively in **Chrome 102+**, **Firefox 128+**, and **Safari 18+**) to disable WebAuthn *before* a site's first line of JavaScript runs:
+- Turns off `window.PublicKeyCredential` and rejects passkey requests with a standard `NotSupportedError` before a page loads (regular passwords and non-passkey logins are untouched).
+- Uses your browser's built-in site matching (`excludeMatches` / `matches`), so **zero code runs** on allowed sites (Whitelist) or unlisted sites (Blacklist).
 
-| Surface | When Active | When Whitelisted / Allowed |
-| :--- | :--- | :--- |
-| `window.PublicKeyCredential` | Removed (`undefined`, not `in window`) | **Zero code injected** — native WebAuthn |
-| `navigator.credentials.create({ publicKey })` | Rejects with standard `DOMException("The operation is not supported.", "NotSupportedError")` | Native WebAuthn |
-| `navigator.credentials.get({ publicKey })` | Rejects with standard `NotSupportedError` | Native WebAuthn |
-| Non-WebAuthn `navigator.credentials` (`password`, `federated`, `otp`) | **Untouched** | **Untouched** |
+## Privacy & Permissions
 
-### Whitelist vs. Blacklist Mode
-- **Whitelist Mode (Default — "Default Off"):** WebAuthn is disabled everywhere by default. Add the sites you actually use passkeys on (e.g., `github.com`, `id.home.arpa`, `*.google.com`) and AskNever skips injecting into them completely via `excludeMatches`.
-- **Blacklist Mode ("Opt-In Off"):** WebAuthn runs normally everywhere *except* sites you add to your blocklist. AskNever injects **zero bytes of JavaScript** into any site not on your list.
-- **Allow 10m:** Need to enroll or use a passkey once? Click **Allow 10m** in the toolbar — `alarms` automatically re-disables WebAuthn when you're done.
+- **Zero tracking, zero network access:** AskNever never reads passwords, page content, cookies, or history, and is blocked from making any network calls (`connect-src 'none'`).
+- **Why the browser asks for *"all websites"* access:** To turn off passkey prompts before a login page finishes loading in Whitelist mode, browsers require site access permission — even though AskNever never reads the page itself.
+- **100% local:** Your site lists stay on your device. Full threat model and audit checklist in [SECURITY.md](./SECURITY.md).
 
----
-
-## Permissions & Privacy
-
-Passkey nags live on login pages, so you *should* be skeptical of any extension that runs there:
-
-| Permission | Why it's needed | What AskNever NEVER does |
-| :--- | :--- | :--- |
-| `scripting` | Dynamically register/unregister the single `MAIN`-world script via `registerContentScripts` | Never injects on allowed sites (`excludeMatches`) or unlisted sites in Blacklist mode |
-| `storage` | Store your whitelist/blacklist locally in `storage.local` | Zero cloud sync, zero analytics, zero telemetry |
-| `alarms` | Auto-expire **Allow 10m** temporary bypasses | — |
-| `activeTab` | Display the current tab's hostname in the toolbar popup | Never tracks browsing history |
-| `http://*/*`, `https://*/*` | Required by MV3 for `document_start` injection in Whitelist mode | Extension CSP enforces `connect-src 'none'` — **zero network access** |
-
-See [SECURITY.md](./SECURITY.md) for the full threat model and audit checklist.
-
----
-
-## Build & Install (Chrome, Firefox, Safari)
-
-Requires Node.js `>= 22` (tested on Node `24`).
+## Install
 
 ```bash
-npm ci --ignore-scripts
-npm run typecheck
-npm test
-npm run build
+npm ci --ignore-scripts && npm run build
 ```
 
-- **Chrome / Brave / Edge (`dist/chrome`):** Open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `dist/chrome`.
-- **Firefox (`dist/firefox`):** Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `dist/firefox/manifest.json` *(or run `npm run package` for `release/asknever-*-firefox.xpi`)*.
-- **Safari — macOS & iOS (`dist/safari`):** On macOS with Xcode installed, run:
-  ```bash
-  ./scripts/build-safari.sh
-  ```
-  Then open `safari-xcode/AskNever/AskNever.xcodeproj` in Xcode to build and enable for macOS Safari and iOS/iPadOS Safari.
+- **Chrome / Brave / Edge:** `chrome://extensions` → **Developer mode** → **Load unpacked** → `dist/chrome`
+- **Firefox:** `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `dist/firefox/manifest.json` *(or package `release/*.xpi` with `npm run package`)*
+- **Safari (macOS & iOS):** Run `./scripts/build-safari.sh` on macOS and build `safari-xcode/AskNever/AskNever.xcodeproj` in Xcode.
 
----
+## Verify & Reproduce
 
-## Verifying Attestations & Reproducing Builds
-
-Every tagged release uses **GitHub Immutable Releases**, **SLSA Build Provenance attestations** (`actions/attest-build-provenance`), SHA-pinned CI workflows, and **bit-for-bit deterministic** `.zip`/`.xpi` archives (zero timestamps, zero UID/GID metadata, sorted POSIX entries, unminified readable JS).
+Releases are **immutable**, **SLSA-attested**, and **bit-for-bit reproducible** (`npm run verify:repro`):
 
 ```bash
-# 1. Verify the immutable release & SLSA provenance (example for v0.1.0)
 gh release verify v0.1.0 -R aeharding/asknever
-gh attestation verify asknever-0.1.0-firefox.xpi --repo aeharding/asknever --signer-workflow aeharding/asknever/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
-
-# 2. Reproduce bit-for-bit locally and compare SHA-256
 npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c SHA256SUMS)
 ```
 
----
+## Test Bench
 
-## Try It Live
-
-Test on `https://www.passkeys.io`, `https://webauthn.io`, or the local probe bench:
-
-```bash
-python3 -m http.server 8080 -d test-page
-```
-
----
+Try it live on `https://www.passkeys.io`, `https://webauthn.io`, or the bundled local bench (`python3 -m http.server 8080 -d test-page`).
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+[MIT](./LICENSE)
