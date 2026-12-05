@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { posix, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { deflateRawSync } from "node:zlib";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -126,7 +127,7 @@ export function buildDeterministicZip(sourceDir, outFile, epochSec = 315532800) 
   return createHash("sha256").update(zipBuf).digest("hex");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   mkdirSync(RELEASE_DIR, { recursive: true });
   const epochEnv = process.env.SOURCE_DATE_EPOCH;
   const epochSec = epochEnv !== undefined && /^\d+$/.test(epochEnv) ? Number(epochEnv) : 315532800;

@@ -44,12 +44,13 @@ jobs:
 
       - name: Build deterministic packages & verify reproducibility
         run: |
-          npm run verify:repro
-          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)" npm run package
+          COMMIT_EPOCH="$(git log -1 --pretty=%ct)"
+          SOURCE_DATE_EPOCH="$COMMIT_EPOCH" npm run verify:repro
           for f in release/*.zip release/*.xpi; do
             unzip -tq "$f"
           done
           (cd release && sha256sum -c SHA256SUMS)
+          (cd dist && sha256sum -c ../release/CONTENT_SHA256SUMS)
 
       - name: Generate SLSA build provenance attestations
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -61,33 +62,49 @@ jobs:
             release/SHA256SUMS
             release/CONTENT_SHA256SUMS
 
+      - name: Generate release notes
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.TAG;
+            const ver = tag.replace(/^v/, "");
+            const repo = process.env.REPO;
+            const sums = fs.readFileSync("release/SHA256SUMS", "utf8").trim();
+            const notes = [
+              `### AskNever ${tag}`,
+              "",
+              "**I decide when and where to use passkeys. Not you.**",
+              "",
+              "#### SHA-256 Checksums",
+              "```text",
+              sums,
+              "```",
+              "",
+              "#### Verify Immutable Release & SLSA Provenance",
+              "```bash",
+              `gh release verify ${tag} -R ${repo}`,
+              `gh release download ${tag} -R ${repo} -p CONTENT_SHA256SUMS -p asknever-${ver}-firefox.xpi`,
+              `gh attestation verify CONTENT_SHA256SUMS --repo ${repo} --signer-workflow ${repo}/.github/workflows/release.yml --source-ref refs/tags/${tag} --deny-self-hosted-runners`,
+              "```",
+              "",
+              "#### Reproduce Bit-for-Bit Locally & Compare Against Release",
+              "```bash",
+              `git checkout ${tag} && npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && gh release download ${tag} -R ${repo} -p SHA256SUMS -O /tmp/asknever-release.SHA256SUMS && (cd release && sha256sum -c /tmp/asknever-release.SHA256SUMS)`,
+              "```",
+              "",
+            ].join("\n");
+            fs.writeFileSync("/tmp/release-notes.md", notes);
+          '
+          cat /tmp/release-notes.md
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          REPO="${GITHUB_REPOSITORY}"
-          cat > /tmp/release-notes.md <<EOF
-          ### AskNever ${TAG}
-
-          **I decide when and where to use passkeys. Not you.**
-
-          #### SHA-256 Checksums
-          \`\`\`text
-          $(cat release/SHA256SUMS)
-          \`\`\`
-
-          #### Verify Immutable Release & SLSA Provenance
-          \`\`\`bash
-          gh release verify ${TAG} -R ${REPO}
-          gh attestation verify release/asknever-${TAG#v}-firefox.xpi --repo ${REPO} --signer-workflow ${REPO}/.github/workflows/release.yml --source-ref refs/tags/${TAG} --deny-self-hosted-runners
-          \`\`\`
-
-          #### Reproduce Bit-for-Bit Locally
-          \`\`\`bash
-          git checkout ${TAG} && npm ci --ignore-scripts && SOURCE_DATE_EPOCH=\$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c SHA256SUMS)
-          \`\`\`
-          EOF
           gh release create "$TAG" \
             release/asknever-*-chrome.zip \
             release/asknever-*-firefox.xpi \

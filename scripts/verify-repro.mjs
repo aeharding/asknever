@@ -9,18 +9,24 @@ import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
+const TEST_EPOCH = process.env.SOURCE_DATE_EPOCH ?? "1700000000";
+
 function runBuildAndHash() {
   execFileSync(process.execPath, [resolve(ROOT, "scripts/build.mjs")], {
     cwd: ROOT,
     stdio: "inherit",
-    env: { ...process.env, SOURCE_DATE_EPOCH: "0" },
+    env: { ...process.env, SOURCE_DATE_EPOCH: TEST_EPOCH },
   });
   execFileSync(process.execPath, [resolve(ROOT, "scripts/package.mjs")], {
     cwd: ROOT,
     stdio: "inherit",
-    env: { ...process.env, SOURCE_DATE_EPOCH: "0" },
+    env: { ...process.env, SOURCE_DATE_EPOCH: TEST_EPOCH },
   });
-  return readFileSync(resolve(ROOT, "release/SHA256SUMS"), "utf8");
+  return (
+    readFileSync(resolve(ROOT, "release/SHA256SUMS"), "utf8") +
+    "\n" +
+    readFileSync(resolve(ROOT, "release/CONTENT_SHA256SUMS"), "utf8")
+  );
 }
 
 console.log("=== Reproducibility pass 1 ===");

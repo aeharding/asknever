@@ -7,9 +7,9 @@ import {
   ruleToMatchPatterns,
   suggestBaseDomain,
 } from "../src/shared/domains.ts";
-import { DEFAULT_SETTINGS } from "../src/shared/storage.ts";
+import { DEFAULT_SETTINGS, sanitizeSettings } from "../src/shared/storage.ts";
 
-test("parseDomainInput handles URLs, wildcards, ports, IPs, and rejects garbage", () => {
+test("parseDomainInput handles URLs, wildcards, ports, IDNs, IPv4, and rejects IPv6/garbage", () => {
   assert.deepEqual(parseDomainInput("https://Accounts.Google.com:443/v3/signin?foo=1", false), {
     host: "accounts.google.com",
     includeSubdomains: false,
@@ -26,9 +26,48 @@ test("parseDomainInput handles URLs, wildcards, ports, IPs, and rejects garbage"
     host: "10.94.12.10",
     includeSubdomains: false,
   });
+  // Credentials stripped safely -> hostname is example.com, not "user"
+  assert.deepEqual(parseDomainInput("user:pass@example.com", false), {
+    host: "example.com",
+    includeSubdomains: false,
+  });
+  // IDN normalized via URL punycode
+  assert.deepEqual(parseDomainInput("münchen.de", true), {
+    host: "xn--mnchen-3ya.de",
+    includeSubdomains: true,
+  });
+  // Rejects IPv6, invalid IPv4 octets, garbage, and non-HTTP schemes
+  assert.equal(parseDomainInput("[::1]:8080"), null);
+  assert.equal(parseDomainInput("::1"), null);
+  assert.equal(parseDomainInput("[bad!:host]"), null);
+  assert.equal(parseDomainInput("999.999.999.999"), null);
+  assert.equal(parseDomainInput("javascript:alert(1)"), null);
   assert.equal(parseDomainInput(""), null);
   assert.equal(parseDomainInput("not a domain!"), null);
   assert.equal(parseDomainInput("-bad-.com"), null);
+});
+
+test("sanitizeSettings preserves explicit wildcards and caps/clamps tempAllows", () => {
+  const now = 1_000_000;
+  const manyTemps = Array.from({ length: 150 }, (_, i) => ({
+    host: `site${i}.example.com`,
+    includeSubdomains: false,
+    expiresAt: now + 999_999_999_999,
+  }));
+  const clean = sanitizeSettings(
+    {
+      mode: "whitelist",
+      whitelist: [{ host: "*.google.com" }],
+      tempAllows: [
+        ...manyTemps,
+        { host: "nan.example.com", includeSubdomains: false, expiresAt: Number.NaN },
+      ],
+    },
+    now,
+  );
+  assert.deepEqual(clean.whitelist, [{ host: "google.com", includeSubdomains: true }]);
+  assert.equal(clean.tempAllows.length, 100);
+  assert.ok(clean.tempAllows.every((t) => t.expiresAt <= now + 24 * 60 * 60_000));
 });
 
 test("suggestBaseDomain handles subdomains and multi-part TLDs cleanly", () => {

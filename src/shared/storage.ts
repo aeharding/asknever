@@ -4,6 +4,10 @@ import type { DomainRule, ListMode, Settings, TempAllow } from "./types.ts";
 
 export const STORAGE_KEY = "asknever_settings_v1";
 
+const MAX_RULES = 500;
+const MAX_TEMP_ALLOWS = 100;
+const MAX_TEMP_ALLOW_MS = 24 * 60 * 60_000;
+
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   mode: "whitelist",
@@ -11,8 +15,6 @@ export const DEFAULT_SETTINGS: Settings = {
   blacklist: [],
   tempAllows: [],
 };
-
-const MAX_RULES = 500;
 
 function sanitizeRules(raw: unknown): DomainRule[] {
   if (!Array.isArray(raw)) return [];
@@ -25,29 +27,34 @@ function sanitizeRules(raw: unknown): DomainRule[] {
     if (typeof rec.host !== "string") continue;
     const parsed = parseDomainInput(rec.host, Boolean(rec.includeSubdomains));
     if (!parsed) continue;
-    const includeSubdomains = parsed.includeSubdomains && Boolean(rec.includeSubdomains);
-    const key = `${parsed.host}|${includeSubdomains ? "1" : "0"}`;
+    const key = `${parsed.host}|${parsed.includeSubdomains ? "1" : "0"}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ host: parsed.host, includeSubdomains });
+    out.push({ host: parsed.host, includeSubdomains: parsed.includeSubdomains });
   }
   return out;
 }
 
 function sanitizeTempAllows(raw: unknown, now = Date.now()): TempAllow[] {
   if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
   const out: TempAllow[] = [];
+  const maxExpiry = now + MAX_TEMP_ALLOW_MS;
   for (const item of raw) {
+    if (out.length >= MAX_TEMP_ALLOWS) break;
     if (!item || typeof item !== "object") continue;
     const rec = item as Record<string, unknown>;
     if (typeof rec.host !== "string" || typeof rec.expiresAt !== "number") continue;
-    if (rec.expiresAt <= now) continue;
+    if (!Number.isFinite(rec.expiresAt) || rec.expiresAt <= now) continue;
     const parsed = parseDomainInput(rec.host, Boolean(rec.includeSubdomains));
     if (!parsed) continue;
+    const key = `${parsed.host}|${parsed.includeSubdomains ? "1" : "0"}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push({
       host: parsed.host,
-      includeSubdomains: parsed.includeSubdomains && Boolean(rec.includeSubdomains),
-      expiresAt: rec.expiresAt,
+      includeSubdomains: parsed.includeSubdomains,
+      expiresAt: Math.min(rec.expiresAt, maxExpiry),
     });
   }
   return out;

@@ -1,11 +1,17 @@
 /**
  * Pure WebAuthn API disablement — zero DOM access, zero network calls, zero
- * extension-identifying strings, symbols, or events exposed to web pages.
+ * extension-identifying strings, symbols, stack frames, or events exposed to pages.
  */
 
 export interface GuardTargetGlobal {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   PublicKeyCredential?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  AuthenticatorResponse?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  AuthenticatorAttestationResponse?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  AuthenticatorAssertionResponse?: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   CredentialsContainer?: { prototype?: any };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,52 +19,84 @@ export interface GuardTargetGlobal {
   DOMException?: typeof DOMException;
 }
 
+const WEBAUTHN_GLOBALS = [
+  "PublicKeyCredential",
+  "AuthenticatorResponse",
+  "AuthenticatorAttestationResponse",
+  "AuthenticatorAssertionResponse",
+] as const;
+
 // Private module-scoped WeakSet: never adds any property or global Symbol to `window`.
 const guardedGlobals = new WeakSet<object>();
 
-function makeNotSupportedError(g: GuardTargetGlobal): Error {
-  const Ctor = g.DOMException ?? globalThis.DOMException;
-  if (typeof Ctor === "function") {
-    return new Ctor("The operation is not supported.", "NotSupportedError");
+function hasGetterFor(obj: object, prop: string): boolean {
+  let cur: object | null = obj;
+  while (cur) {
+    const desc = Object.getOwnPropertyDescriptor(cur, prop);
+    if (desc) return typeof desc.get === "function";
+    cur = Object.getPrototypeOf(cur);
   }
-  const err = new Error("The operation is not supported.");
-  err.name = "NotSupportedError";
-  return err;
+  return false;
 }
 
-function isPublicKeyRequest(options: unknown): boolean {
-  if (!options || typeof options !== "object") return false;
-  const rec = options as Record<string, unknown>;
-  return "publicKey" in rec && rec.publicKey != null;
-}
-
-function defineReadonlyMethod(obj: object, prop: string, fn: unknown): void {
+function hideGlobalProperty(g: Record<string, unknown>, key: string): void {
+  if (!(key in g)) return;
+  let deleted = false;
   try {
-    Object.defineProperty(obj, prop, {
-      value: fn,
-      writable: false,
-      configurable: false,
-      enumerable: true,
-    });
+    deleted = delete g[key];
   } catch {
+    deleted = false;
+  }
+  if (!deleted || g[key] !== undefined) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (obj as any)[prop] = fn;
+      Object.defineProperty(g, key, {
+        value: undefined,
+        writable: false,
+        configurable: false,
+        enumerable: false,
+      });
     } catch {
-      // Ignore non-configurable host properties
+      // Non-configurable in specialized runtime
     }
   }
 }
 
 /**
- * Disables WebAuthn on `g` (normally `window` in MAIN world) so the site observes
- * a browser without WebAuthn support, while preserving non-WebAuthn credential calls.
+ * Disables WebAuthn on `g` (normally `window` in MAIN world) so sites observe
+ * a browser where WebAuthn is unsupported, while preserving non-WebAuthn calls.
  */
 export function disableWebAuthn(g: GuardTargetGlobal): boolean {
   if (guardedGlobals.has(g)) return false;
   guardedGlobals.add(g);
 
-  // 1. Reject publicKey calls on CredentialsContainer.prototype.{create,get}
+  // Capture intrinsics at document_start so page scripts cannot tamper with them later
+  const DOMExceptionCtor = g.DOMException ?? globalThis.DOMException;
+  const rejectPromise = Promise.reject.bind(Promise);
+  const reflectApply = Reflect.apply;
+  const defineProp = Object.defineProperty;
+
+  function rejectUnsupported(): Promise<never> {
+    const err =
+      typeof DOMExceptionCtor === "function"
+        ? new DOMExceptionCtor("The operation is not supported.", "NotSupportedError")
+        : Object.assign(new Error("The operation is not supported."), { name: "NotSupportedError" });
+    // Strip stack trace so extension URLs / internal function names are never exposed
+    try {
+      defineProp(err, "stack", { value: "", writable: true, configurable: true, enumerable: false });
+    } catch {
+      // Ignore if host froze stack
+    }
+    return rejectPromise(err);
+  }
+
+  // Single-read check that also closes getter TOCTOU ({ get publicKey() { ... } })
+  function shouldBlockOptions(options: unknown): boolean {
+    if (!options || typeof options !== "object") return false;
+    if (!("publicKey" in options)) return false;
+    if (hasGetterFor(options, "publicKey")) return true;
+    return (options as Record<string, unknown>).publicKey != null;
+  }
+
   const credTargets: object[] = [];
   if (g.CredentialsContainer?.prototype) {
     credTargets.push(g.CredentialsContainer.prototype);
@@ -78,45 +116,48 @@ export function disableWebAuthn(g: GuardTargetGlobal): boolean {
 
     if (typeof t.create === "function") {
       const origCreate = t.create;
-      defineReadonlyMethod(target, "create", function (this: unknown, options?: unknown): Promise<unknown> {
-        if (isPublicKeyRequest(options)) {
-          return Promise.reject(makeNotSupportedError(g));
-        }
-        return origCreate.apply(this, arguments);
-      });
+      // Method shorthand: non-constructible, .name === "create", .length === 0 (matches native WebIDL)
+      const wrappedCreate = {
+        create(...args: unknown[]): Promise<unknown> {
+          if (shouldBlockOptions(args[0])) return rejectUnsupported();
+          return reflectApply(origCreate, this, args);
+        },
+      }.create;
+      try {
+        defineProp(target, "create", {
+          value: wrappedCreate,
+          writable: true,
+          configurable: true,
+          enumerable: true,
+        });
+      } catch {
+        // Ignore non-configurable
+      }
     }
 
     if (typeof t.get === "function") {
       const origGet = t.get;
-      defineReadonlyMethod(target, "get", function (this: unknown, options?: unknown): Promise<unknown> {
-        if (isPublicKeyRequest(options)) {
-          return Promise.reject(makeNotSupportedError(g));
-        }
-        return origGet.apply(this, arguments);
-      });
+      const wrappedGet = {
+        get(...args: unknown[]): Promise<unknown> {
+          if (shouldBlockOptions(args[0])) return rejectUnsupported();
+          return reflectApply(origGet, this, args);
+        },
+      }.get;
+      try {
+        defineProp(target, "get", {
+          value: wrappedGet,
+          writable: true,
+          configurable: true,
+          enumerable: true,
+        });
+      } catch {
+        // Ignore non-configurable
+      }
     }
   }
 
-  // 2. Remove window.PublicKeyCredential completely (so `in window` and `typeof` both report absent)
-  if ("PublicKeyCredential" in g) {
-    let deleted = false;
-    try {
-      deleted = delete g.PublicKeyCredential;
-    } catch {
-      deleted = false;
-    }
-    if (!deleted || g.PublicKeyCredential !== undefined) {
-      try {
-        Object.defineProperty(g, "PublicKeyCredential", {
-          value: undefined,
-          writable: false,
-          configurable: false,
-          enumerable: false,
-        });
-      } catch {
-        // Ignore if non-configurable
-      }
-    }
+  for (const key of WEBAUTHN_GLOBALS) {
+    hideGlobalProperty(g as Record<string, unknown>, key);
   }
 
   return true;

@@ -23,10 +23,13 @@ export interface WebExtApi {
   };
   alarms: {
     create(name: string, alarmInfo: { when?: number; delayInMinutes?: number }): void | Promise<void>;
-    clear(name: string): Promise<boolean>;
+    clear(name: string): boolean | Promise<boolean>;
     onAlarm: {
       addListener(cb: (alarm: { name: string }) => void): void;
     };
+  };
+  permissions?: {
+    contains(permissions: { origins?: string[]; permissions?: string[] }): Promise<boolean>;
   };
   tabs: {
     query(queryInfo: { active?: boolean; currentWindow?: boolean }): Promise<any[]>;

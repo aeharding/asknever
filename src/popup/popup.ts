@@ -2,6 +2,7 @@ import { ext } from "../shared/browser.ts";
 import {
   evaluateSiteDecision,
   extractHostnameFromUrl,
+  formatRuleLabel,
   isLocalOnlyHost,
   ruleMatchesHost,
   suggestBaseDomain,
@@ -11,7 +12,9 @@ import type { Settings } from "../shared/types.ts";
 let currentSettings: Settings | null = null;
 let currentTabId: number | null = null;
 let currentHost: string | null = null;
+let currentOrigin: string | null = null;
 let currentBase: string | null = null;
+let hasOriginPermission = true;
 let useBaseScope = true;
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -31,6 +34,12 @@ function activeScope(): { host: string; includeSubdomains: boolean } | null {
 function formatRemaining(expiresAt: number): string {
   const mins = Math.max(1, Math.ceil((expiresAt - Date.now()) / 60_000));
   return `${mins}m left`;
+}
+
+function flashReloadHint(): void {
+  const el = byId("reload-hint");
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 900);
 }
 
 function render(): void {
@@ -64,6 +73,11 @@ function render(): void {
     badge.textContent = "Paused";
     badge.classList.add("paused");
     detail.textContent = "AskNever is paused globally. WebAuthn is active on all sites.";
+  } else if (decision.action === "block" && !hasOriginPermission) {
+    badge.textContent = "Needs Access";
+    badge.classList.add("paused");
+    detail.textContent =
+      "Grant AskNever website access in browser extension settings so it can disable WebAuthn here.";
   } else if (decision.action === "allow") {
     badge.classList.add("allowed");
     if (decision.reason === "temp-allow" && decision.expiresAt) {
@@ -79,11 +93,17 @@ function render(): void {
   } else {
     badge.classList.add("quiet");
     badge.textContent = "WebAuthn Off";
-    detail.textContent = "PublicKeyCredential is hidden and passkey prompts are disabled.";
+    detail.textContent = "WebAuthn appears unsupported on this site. Non-passkey logins stay untouched.";
   }
 
+  const activeList = s.mode === "whitelist" ? s.whitelist : s.blacklist;
+  const matchedRules = activeList.filter((r) => ruleMatchesHost(r, currentHost!));
+  const isListed = matchedRules.length > 0;
+
+  // Show scope toggle only when adding a new rule on a subdomain; when already listed,
+  // show the exact matching rule so removal never surprises the user.
   const scopeRow = byId("scope-row");
-  if (currentBase) {
+  if (!isListed && currentBase) {
     scopeRow.classList.remove("hidden");
     const exactBtn = byId("scope-exact");
     const baseBtn = byId("scope-base");
@@ -96,20 +116,19 @@ function render(): void {
   }
 
   const scope = activeScope()!;
-  const scopeLabel = scope.includeSubdomains ? `*.${scope.host}` : scope.host;
+  const newLabel = scope.includeSubdomains ? `*.${scope.host}` : scope.host;
+  const matchedLabel =
+    matchedRules.length === 1
+      ? formatRuleLabel(matchedRules[0]!)
+      : `${matchedRules.length} matching rules`;
+
   const primaryBtn = byId("primary-btn");
   const tempBtn = byId("temp-btn");
 
   if (s.mode === "whitelist") {
-    const isWhitelisted = s.whitelist.some((r) => ruleMatchesHost(r, currentHost!));
-    primaryBtn.textContent = isWhitelisted
-      ? `Remove ${scopeLabel}`
-      : `Allow ${scopeLabel}`;
+    primaryBtn.textContent = isListed ? `Remove ${matchedLabel}` : `Allow ${newLabel}`;
   } else {
-    const isBlacklisted = s.blacklist.some((r) => ruleMatchesHost(r, currentHost!));
-    primaryBtn.textContent = isBlacklisted
-      ? `Unblock ${scopeLabel}`
-      : `Disable on ${scopeLabel}`;
+    primaryBtn.textContent = isListed ? `Unblock ${matchedLabel}` : `Disable on ${newLabel}`;
   }
 
   if (decision.action === "allow" && decision.reason === "temp-allow") {
@@ -125,12 +144,15 @@ function render(): void {
 
 async function saveAndReload(next: Settings, reload = true): Promise<void> {
   const res = await ext.runtime.sendMessage({ type: "SAVE_AND_SYNC", settings: next });
+  if (!res?.ok) {
+    byId("site-detail").textContent = "Failed to apply rule — check domain format in Settings.";
+    return;
+  }
   currentSettings = res.settings;
   render();
   if (reload && currentTabId !== null && currentHost) {
-    byId("reload-hint").classList.remove("hidden");
+    flashReloadHint();
     await ext.tabs.reload(currentTabId).catch(() => {});
-    setTimeout(() => byId("reload-hint").classList.add("hidden"), 900);
   }
 }
 
@@ -139,10 +161,25 @@ async function init(): Promise<void> {
   const activeTab = tabs[0];
   currentTabId = typeof activeTab?.id === "number" ? activeTab.id : null;
   currentHost = extractHostnameFromUrl(activeTab?.url);
+  if (activeTab?.url) {
+    try {
+      const u = new URL(activeTab.url);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        currentOrigin = `${u.origin}/*`;
+      }
+    } catch {
+      currentOrigin = null;
+    }
+  }
   currentBase = currentHost ? suggestBaseDomain(currentHost) : null;
   useBaseScope = Boolean(currentBase);
 
-  await ext.runtime.sendMessage({ type: "SYNC" }).catch(() => {});
+  if (currentOrigin && ext.permissions?.contains) {
+    hasOriginPermission = await ext.permissions
+      .contains({ origins: [currentOrigin] })
+      .catch(() => true);
+  }
+
   const res = await ext.runtime.sendMessage({ type: "GET_SETTINGS" });
   currentSettings = res.settings;
   render();
@@ -200,11 +237,13 @@ async function init(): Promise<void> {
       includeSubdomains: scope.includeSubdomains,
       minutes: 10,
     });
-    currentSettings = res.settings;
-    render();
-    if (currentTabId !== null) {
-      byId("reload-hint").classList.remove("hidden");
-      await ext.tabs.reload(currentTabId).catch(() => {});
+    if (res?.ok) {
+      currentSettings = res.settings;
+      render();
+      if (currentTabId !== null) {
+        flashReloadHint();
+        await ext.tabs.reload(currentTabId).catch(() => {});
+      }
     }
   });
 

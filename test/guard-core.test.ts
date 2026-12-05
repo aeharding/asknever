@@ -17,14 +17,14 @@ function makeFakeWindow() {
     }
   }
 
-  class FakePublicKeyCredential {
-    static async isUserVerifyingPlatformAuthenticatorAvailable() {
-      return true;
-    }
-  }
+  class FakePublicKeyCredential {}
+  class FakeAuthResp {}
 
   const win: GuardTargetGlobal = {
     PublicKeyCredential: FakePublicKeyCredential,
+    AuthenticatorResponse: FakeAuthResp,
+    AuthenticatorAttestationResponse: FakeAuthResp,
+    AuthenticatorAssertionResponse: FakeAuthResp,
     CredentialsContainer: FakeCredentialsContainer,
     navigator: { credentials: new FakeCredentialsContainer() },
     DOMException,
@@ -36,39 +36,54 @@ function makeFakeWindow() {
   };
 }
 
-test("disableWebAuthn removes PublicKeyCredential, rejects publicKey calls cleanly, and leaks zero extension info", async () => {
+test("disableWebAuthn hides WebAuthn globals, blocks TOCTOU getters, strips err.stack, and preserves native method metadata", async () => {
   const { win, getCounts } = makeFakeWindow();
 
   assert.equal(disableWebAuthn(win), true);
-  // Idempotent second call
   assert.equal(disableWebAuthn(win), false);
 
-  // PublicKeyCredential completely absent
-  assert.equal(win.PublicKeyCredential, undefined);
+  // All WebAuthn globals removed
   assert.equal("PublicKeyCredential" in win, false);
+  assert.equal("AuthenticatorResponse" in win, false);
+  assert.equal("AuthenticatorAttestationResponse" in win, false);
+  assert.equal("AuthenticatorAssertionResponse" in win, false);
 
-  // Zero symbols or extra properties added to window (unfingerprintable!)
+  // Zero symbols added to window
   assert.deepEqual(Object.getOwnPropertySymbols(win), []);
 
-  // Both create and get for publicKey reject with generic spec-standard NotSupportedError
+  // Native WebIDL method metadata preserved (.name, .length, non-constructible)
+  assert.equal(win.CredentialsContainer!.prototype.create.name, "create");
+  assert.equal(win.CredentialsContainer!.prototype.create.length, 0);
+  assert.equal(win.CredentialsContainer!.prototype.get.name, "get");
+  assert.equal(win.CredentialsContainer!.prototype.get.length, 0);
+  assert.throws(() => new win.CredentialsContainer!.prototype.create(), TypeError);
+
+  // Rejects create & get with generic NotSupportedError and stripped stack
   await assert.rejects(
     () => win.navigator!.credentials.create({ publicKey: { challenge: new Uint8Array(4) } }),
     (err: Error) => {
       assert.equal(err.name, "NotSupportedError");
       assert.equal(err.message, "The operation is not supported.");
-      assert.ok(!err.message.toLowerCase().includes("asknever"));
+      assert.equal(err.stack, "");
       return true;
     },
   );
 
+  // Closes getter TOCTOU bypass ({ get publicKey() { return n++ ? real : undefined; } })
+  let reads = 0;
+  const toctouOptions = {
+    get publicKey() {
+      return reads++ > 0 ? { challenge: new Uint8Array(4) } : undefined;
+    },
+  };
+  await assert.rejects(
+    () => win.navigator!.credentials.create(toctouOptions),
+    (err: Error) => err.name === "NotSupportedError",
+  );
+
   await assert.rejects(
     () => win.navigator!.credentials.get({ publicKey: { challenge: new Uint8Array(4) } }),
-    (err: Error) => {
-      assert.equal(err.name, "NotSupportedError");
-      assert.equal(err.message, "The operation is not supported.");
-      assert.ok(!err.message.toLowerCase().includes("asknever"));
-      return true;
-    },
+    (err: Error) => err.name === "NotSupportedError" && err.stack === "",
   );
 
   // Non-WebAuthn credential calls pass straight through untouched

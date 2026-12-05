@@ -20,7 +20,7 @@ Passkeys are great. What's exhausting is every login ambushing you with *"Create
 - **API-level, zero content blocking:** Never touches DOM, HTML, or CSS.
 - **Whitelist or Blacklist:** Default off everywhere (*Whitelist*) or silence specific naggers (*Blacklist*), with exact-host or `*.domain` rules and JSON import/export.
 - **Allow 10m:** Unlock WebAuthn for 10 minutes when *you* choose to enroll a passkey — auto-re-locks when you're done.
-- **Stealthy & auditable:** ~89 lines of injected JS, zero runtime deps, zero network calls (`connect-src 'none'`), and zero extension strings or globals exposed to pages.
+- **Stealthy & auditable:** ~115 lines of injected JS, zero runtime deps, zero network calls (`connect-src 'none'`), and zero extension strings or globals exposed to pages.
 - **Cross-browser from day one:** Builds for **Chrome**, **Firefox**, and **Safari (macOS + iOS)**.
 
 ## How It Works
@@ -42,7 +42,7 @@ npm ci --ignore-scripts && npm run build
 
 - **Chrome / Brave / Edge:** `chrome://extensions` → **Developer mode** → **Load unpacked** → `dist/chrome`
 - **Firefox:** `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `dist/firefox/manifest.json` *(or package `release/*.xpi` with `npm run package`)*
-- **Safari (macOS & iOS):** Run `./scripts/build-safari.sh` on macOS and build `safari-xcode/AskNever/AskNever.xcodeproj` in Xcode.
+- **Safari (macOS & iOS):** Run `./scripts/build-safari.sh` on macOS and build `safari-xcode/AskNever/AskNever.xcodeproj` in Xcode *(requires Safari 26+ for Whitelist `excludeMatches`; Safari 18 supports Blacklist mode)*.
 
 ## Verify & Audit
 
@@ -51,18 +51,23 @@ Releases are **immutable**, **SLSA-attested**, and **bit-for-bit reproducible** 
 ```bash
 # 1. Verify the immutable GitHub release & SLSA provenance of CONTENT_SHA256SUMS
 gh release verify v0.1.0 -R aeharding/asknever
-gh attestation verify CONTENT_SHA256SUMS --repo aeharding/asknever --signer-workflow aeharding/asknever/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
+gh release download v0.1.0 -R aeharding/asknever -p CONTENT_SHA256SUMS -O /tmp/CONTENT_SHA256SUMS
+gh attestation verify /tmp/CONTENT_SHA256SUMS --repo aeharding/asknever --signer-workflow aeharding/asknever/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
 
-# 2. Audit an installed Firefox AMO .xpi (or unpacked Chrome/Firefox folder) against CONTENT_SHA256SUMS
-unzip -q /path/to/asknever@harding.dev.xpi -d /tmp/audit/firefox && (cd /tmp/audit && grep '^.\+  firefox/' /path/to/CONTENT_SHA256SUMS | sha256sum -c -)
+# 2. Audit an installed Firefox .xpi against the attested CONTENT_SHA256SUMS
+rm -rf /tmp/audit/firefox && unzip -q /path/to/asknever@harding.dev.xpi -d /tmp/audit/firefox && (cd /tmp/audit && grep '  firefox/' /tmp/CONTENT_SHA256SUMS | sha256sum -c -)
 
-# 3. Reproduce the exact archives locally from git source
-npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c SHA256SUMS)
+# 3. Reproduce the exact release archives locally and compare against GitHub's SHA256SUMS
+gh release download v0.1.0 -R aeharding/asknever -p SHA256SUMS -O /tmp/release.SHA256SUMS && npm ci --ignore-scripts && SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct) npm run package && (cd release && sha256sum -c /tmp/release.SHA256SUMS)
 ```
 
 ## Test Bench
 
 Try it live on `https://www.passkeys.io`, `https://webauthn.io`, or the bundled local bench (`python3 -m http.server 8080 -d test-page`).
+
+## A Note to Browser Extension Stores
+
+Browser extensions run with terrifying privileges on every login and banking page you visit — yet Chrome Web Store, Mozilla AMO, and Apple still have zero native SLSA/Sigstore build provenance. npm and PyPI solved this already. Let developers pin a CI signer workflow so users don't have to trust upload cookies and manual hash diffs. It's 2026. *"Trust me bro"*? Are you fucking kidding me?
 
 ## License
 

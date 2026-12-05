@@ -28,6 +28,7 @@ test("Whitelist mode registers one MAIN-world script excluding whitelist and act
   assert.equal(script.id, SCRIPT_ID);
   assert.equal(script.world, "MAIN");
   assert.equal(script.runAt, "document_start");
+  assert.equal(script.matchOriginAsFallback, true);
   assert.deepEqual(script.js, ["inject/disable-webauthn.js"]);
   assert.deepEqual(script.matches, ALL_HTTP_MATCHES);
   assert.ok(script.excludeMatches?.includes("https://id.home.arpa/*"));
@@ -54,6 +55,7 @@ test("Blacklist mode registers zero scripts when empty, and only listed sites wh
 
   assert.equal(plan.length, 1);
   const script = plan[0]!;
+  assert.equal(script.matchOriginAsFallback, true);
   assert.ok(script.matches.includes("https://*.google.com/*"));
   assert.ok(script.excludeMatches?.includes("https://mail.google.com/*"));
 });

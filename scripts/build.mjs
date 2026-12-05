@@ -150,7 +150,7 @@ function makeManifest(target) {
       service_worker: "background.js",
       type: "module",
     };
-    base.minimum_chrome_version = "102";
+    base.minimum_chrome_version = "111";
   } else if (target === "firefox") {
     base.background = {
       scripts: ["background.js"],
@@ -159,13 +159,13 @@ function makeManifest(target) {
     base.browser_specific_settings = {
       gecko: {
         id: "asknever@harding.dev",
-        strict_min_version: "128.0",
+        strict_min_version: "140.0",
         data_collection_permissions: {
           required: ["none"],
         },
       },
       gecko_android: {
-        strict_min_version: "128.0",
+        strict_min_version: "142.0",
       },
     };
   } else if (target === "safari") {

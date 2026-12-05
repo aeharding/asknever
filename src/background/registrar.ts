@@ -12,13 +12,14 @@ export interface PlannedContentScript {
   js: string[];
   runAt: "document_start";
   allFrames: true;
+  matchOriginAsFallback?: true;
   world: "MAIN";
   persistAcrossSessions: true;
 }
 
 /**
  * Pure planner translating AskNever Settings into a single MAIN-world MV3 content script.
- * Works identically across Chrome 102+, Firefox 128+, and Safari 18+.
+ * Sets matchOriginAsFallback: true to also cover about:blank / srcdoc child iframes.
  */
 export function buildContentScriptPlan(
   settings: Settings,
@@ -28,7 +29,7 @@ export function buildContentScriptPlan(
 
   const activeTempPatterns = dedupePatterns(
     settings.tempAllows
-      .filter((t) => t.expiresAt > now)
+      .filter((t) => Number.isFinite(t.expiresAt) && t.expiresAt > now)
       .flatMap((t) => ruleToMatchPatterns(t)),
   );
 
@@ -46,6 +47,7 @@ export function buildContentScriptPlan(
         js: ["inject/disable-webauthn.js"],
         runAt: "document_start",
         allFrames: true,
+        matchOriginAsFallback: true,
         world: "MAIN",
         persistAcrossSessions: true,
       },
@@ -66,6 +68,7 @@ export function buildContentScriptPlan(
       js: ["inject/disable-webauthn.js"],
       runAt: "document_start",
       allFrames: true,
+      matchOriginAsFallback: true,
       world: "MAIN",
       persistAcrossSessions: true,
     },

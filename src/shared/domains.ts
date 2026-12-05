@@ -23,10 +23,19 @@ const MULTI_PART_SUFFIXES = new Set([
   "home.arpa",
 ]);
 
+export function isValidIpv4(host: string): boolean {
+  const parts = host.split(".");
+  if (parts.length !== 4) return false;
+  for (const part of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(part)) return false;
+    const n = Number(part);
+    if (n < 0 || n > 255) return false;
+  }
+  return true;
+}
+
 export function isIpLiteral(host: string): boolean {
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
-  if (host.includes(":")) return true;
-  return false;
+  return isValidIpv4(host) || host.includes(":");
 }
 
 export function isLocalOnlyHost(host: string): boolean {
@@ -34,37 +43,43 @@ export function isLocalOnlyHost(host: string): boolean {
 }
 
 /**
- * Normalizes a user-entered domain, wildcard, or full URL into a DomainRule.
+ * Normalizes a user-entered domain, wildcard, IDN, or full URL into a DomainRule.
+ * Uses URL parsing so ports, credentials (`user:pass@`), paths, and IDN punycode
+ * are handled uniformly. Rejects IPv6 literals (invalid in Firefox match patterns)
+ * and malformed IPv4 addresses (e.g. 999.999.999.999).
  */
 export function parseDomainInput(raw: string, defaultIncludeSubdomains = true): DomainRule | null {
-  let s = raw.trim().toLowerCase();
-  if (!s) return null;
+  let s = raw.trim();
+  if (!s || /\s/.test(s)) return null;
 
   let explicitWildcard = false;
   if (s.startsWith("*.")) {
     explicitWildcard = true;
     s = s.slice(2);
+    if (!s || s.includes("://")) return null;
   }
 
-  if (s.includes("://")) {
-    try {
-      const u = new URL(s);
-      s = u.hostname.toLowerCase();
-    } catch {
-      return null;
-    }
+  let hostname: string;
+  try {
+    const url = s.includes("://") ? new URL(s) : new URL(`https://${s}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    hostname = url.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+
+  // Strip trailing dot (FQDN)
+  hostname = hostname.replace(/\.+$/, "");
+  if (!hostname || hostname.length > 253) return null;
+
+  // Reject IPv6 literals (not supported in Firefox MV3 match patterns)
+  if (hostname.includes(":") || hostname.startsWith("[")) return null;
+
+  // If all-numeric dotted form, require strict valid IPv4 (0..255 per octet)
+  if (/^[0-9.]+$/.test(hostname)) {
+    if (!isValidIpv4(hostname)) return null;
   } else {
-    s = s.split("/")[0]?.split("?")[0]?.split("#")[0] ?? "";
-    if (!s.startsWith("[") && s.includes(":")) {
-      s = s.split(":")[0] ?? "";
-    }
-  }
-
-  s = s.replace(/\.+$/, "");
-  if (!s || s.length > 253) return null;
-
-  if (!isIpLiteral(s)) {
-    const labels = s.split(".");
+    const labels = hostname.split(".");
     for (const label of labels) {
       if (!label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)) {
         return null;
@@ -72,11 +87,11 @@ export function parseDomainInput(raw: string, defaultIncludeSubdomains = true): 
     }
   }
 
-  const includeSubdomains = isLocalOnlyHost(s)
+  const includeSubdomains = isLocalOnlyHost(hostname)
     ? false
     : explicitWildcard || defaultIncludeSubdomains;
 
-  return { host: s, includeSubdomains };
+  return { host: hostname, includeSubdomains };
 }
 
 export function suggestBaseDomain(host: string): string | null {
@@ -98,7 +113,9 @@ export function extractHostnameFromUrl(url: string | undefined): string | null {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    return parsed.hostname.toLowerCase().replace(/\.+$/, "") || null;
+    const h = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+    if (!h || h.includes(":") || h.startsWith("[")) return null;
+    return h;
   } catch {
     return null;
   }
@@ -116,7 +133,7 @@ export function ruleMatchesHost(rule: { host: string; includeSubdomains: boolean
 
 export function ruleToMatchPatterns(rule: { host: string; includeSubdomains: boolean }): string[] {
   const host = rule.host.toLowerCase().replace(/\.+$/, "");
-  if (!host) return [];
+  if (!host || host.includes(":") || host.startsWith("[")) return [];
   const patterns = [`http://${host}/*`, `https://${host}/*`];
   if (rule.includeSubdomains && !isLocalOnlyHost(host)) {
     patterns.push(`http://*.${host}/*`, `https://*.${host}/*`);
@@ -142,7 +159,7 @@ export function evaluateSiteDecision(
   }
 
   const activeTemp = settings.tempAllows.find(
-    (t) => t.expiresAt > now && ruleMatchesHost(t, host),
+    (t) => Number.isFinite(t.expiresAt) && t.expiresAt > now && ruleMatchesHost(t, host),
   );
   if (activeTemp) {
     return { action: "allow", reason: "temp-allow", expiresAt: activeTemp.expiresAt };

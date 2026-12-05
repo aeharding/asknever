@@ -4,9 +4,9 @@ Because AskNever operates on login and authentication origins (`http://*/*`, `ht
 
 ## Hard Security Invariants
 1. **Zero network access:** Extension pages enforce `content_security_policy: "default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none';"`. AskNever makes zero network requests and sends zero telemetry.
-2. **Zero DOM / credential / cookie reads:** The entire `MAIN`-world guard (`src/inject/guard-core.ts`, ~50 lines) never reads `document`, form inputs, passwords, cookies, or `localStorage`. It only removes `window.PublicKeyCredential` and rejects `publicKey` calls on `CredentialsContainer.prototype.{create,get}`.
+2. **Zero DOM / credential / cookie reads:** The entire `MAIN`-world guard (`src/inject/guard-core.ts`, ~115 lines bundled) never reads `document`, form inputs, passwords, cookies, or `localStorage`. It only removes `window.PublicKeyCredential` / `Authenticator*Response` globals and rejects `publicKey` calls on `CredentialsContainer.prototype.{create,get}`.
 3. **Zero extension fingerprinting / page-side leakage:**
-   - Rejects `publicKey` calls with the spec-standard `DOMException("The operation is not supported.", "NotSupportedError")` — zero extension names or custom messages.
+   - Rejects `publicKey` calls with the spec-standard `DOMException("The operation is not supported.", "NotSupportedError")` with a stripped `stack` — zero extension names, URLs, or custom messages.
    - Uses a private module-scoped `WeakSet` (never writes properties or `Symbol.for` entries onto `window`).
    - Zero `CustomEvent`s and zero `ISOLATED`-world bridge scripts.
 4. **Zero runtime dependencies & unminified builds:** `package.json` has zero production dependencies, and `dist/{chrome,firefox,safari}` ships unminified, human-readable JS.

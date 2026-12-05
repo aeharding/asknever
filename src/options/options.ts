@@ -1,6 +1,6 @@
 import { ext } from "../shared/browser.ts";
 import { formatRuleLabel, parseDomainInput } from "../shared/domains.ts";
-import { loadSettings, sanitizeSettings } from "../shared/storage.ts";
+import { loadSettings, sanitizeSettings, STORAGE_KEY } from "../shared/storage.ts";
 import type { DomainRule, Settings } from "../shared/types.ts";
 
 let settings: Settings;
@@ -123,6 +123,13 @@ async function init(): Promise<void> {
   settings = await loadSettings();
   render();
 
+  ext.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes[STORAGE_KEY]) {
+      settings = sanitizeSettings(changes[STORAGE_KEY].newValue);
+      render();
+    }
+  });
+
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
     input.addEventListener("change", () => {
       void persist({ ...settings, mode: input.value as Settings["mode"] });
@@ -157,7 +164,7 @@ async function init(): Promise<void> {
     a.href = url;
     a.download = "asknever-settings.json";
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   const importFile = byId<HTMLInputElement>("import-file");
