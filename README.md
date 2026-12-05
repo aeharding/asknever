@@ -9,6 +9,14 @@
   Stop passkey enrollment nags at the WebAuthn API layer — Chrome, Firefox, and Safari.
 </p>
 
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/ppjejbkdbifdkhndflncgdpcnjgnidhj"><strong>Chrome Web Store</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://addons.mozilla.org/firefox/addon/asknever/"><strong>Firefox Add-ons</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://apps.apple.com/app/id6843465397"><strong>Safari (macOS &amp; iOS)</strong></a> <em>(awaiting App Review)</em>
+</p>
+
 ---
 
 Passkeys are great. What's exhausting is every login ambushing you with *"Create a passkey!"* modals where the only way out is **"Ask me later."**
@@ -35,6 +43,12 @@ Passkeys are great. What's exhausting is every login ambushing you with *"Create
 - **100% local:** Your site lists stay on your device. Full threat model and audit checklist in [SECURITY.md](./SECURITY.md).
 
 ## Install
+
+- **Chrome / Brave / Edge:** [Chrome Web Store](https://chromewebstore.google.com/detail/ppjejbkdbifdkhndflncgdpcnjgnidhj)
+- **Firefox (Desktop & Android):** [Firefox Add-ons (AMO)](https://addons.mozilla.org/firefox/addon/asknever/)
+- **Safari (macOS & iOS):** [Apple App Store](https://apps.apple.com/app/id6843465397) *(awaiting App Review — requires Safari 26+ for Whitelist `excludeMatches`)*
+
+### Build from Source
 
 ```bash
 npm ci --ignore-scripts && npm run build
