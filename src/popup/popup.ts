@@ -6,14 +6,13 @@ import {
   ruleMatchesHost,
   suggestBaseDomain,
 } from "../shared/domains.ts";
-import type { ApiLevel, Settings, TabInterceptState } from "../shared/types.ts";
+import type { Settings } from "../shared/types.ts";
 
 let currentSettings: Settings | null = null;
 let currentTabId: number | null = null;
 let currentHost: string | null = null;
 let currentBase: string | null = null;
 let useBaseScope = true;
-let currentTabState: TabInterceptState | null = null;
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -48,100 +47,79 @@ function render(): void {
   if (!currentHost) {
     siteCard.classList.add("hidden");
     nonHttpCard.classList.remove("hidden");
-  } else {
-    siteCard.classList.remove("hidden");
-    nonHttpCard.classList.add("hidden");
-
-    const decision = evaluateSiteDecision(s, currentHost);
-    byId("site-host").textContent = currentHost;
-
-    const badge = byId("site-badge");
-    badge.className = "pill";
-    if (!s.enabled) {
-      badge.textContent = "Paused";
-      badge.classList.add("paused");
-    } else if (decision.action === "allow") {
-      badge.classList.add("allowed");
-      if (decision.reason === "temp-allow" && decision.expiresAt) {
-        badge.textContent = `Allowed · ${formatRemaining(decision.expiresAt)}`;
-      } else if (decision.reason === "whitelist") {
-        badge.textContent = "Whitelisted";
-      } else {
-        badge.textContent = "Allowed";
-      }
-    } else {
-      badge.classList.add(decision.level);
-      badge.textContent = decision.level === "strict" ? "Silenced · Strict" : "Silenced · Quiet";
-    }
-
-    // Scope selector when on a subdomain (e.g. accounts.google.com vs *.google.com)
-    const scopeRow = byId("scope-row");
-    if (currentBase) {
-      scopeRow.classList.remove("hidden");
-      const exactBtn = byId("scope-exact");
-      const baseBtn = byId("scope-base");
-      exactBtn.textContent = currentHost;
-      baseBtn.textContent = `*.${currentBase}`;
-      exactBtn.classList.toggle("active", !useBaseScope);
-      baseBtn.classList.toggle("active", useBaseScope);
-    } else {
-      scopeRow.classList.add("hidden");
-    }
-
-    const scope = activeScope()!;
-    const scopeLabel = scope.includeSubdomains ? `*.${scope.host}` : scope.host;
-    const primaryBtn = byId("primary-btn");
-    const tempBtn = byId("temp-btn");
-    const levelRow = byId("level-row");
-
-    if (s.mode === "whitelist") {
-      const isWhitelisted = s.whitelist.some((r) => ruleMatchesHost(r, currentHost!));
-      primaryBtn.textContent = isWhitelisted
-        ? `Remove ${scopeLabel} from Whitelist`
-        : `Allow ${scopeLabel}`;
-    } else {
-      const isBlacklisted = s.blacklist.some((r) => ruleMatchesHost(r, currentHost!));
-      primaryBtn.textContent = isBlacklisted
-        ? `Remove ${scopeLabel} from Blacklist`
-        : `Silence ${scopeLabel}`;
-    }
-
-    if (decision.action === "allow" && decision.reason === "temp-allow") {
-      tempBtn.textContent = "End Temp Allow";
-      tempBtn.classList.remove("hidden");
-    } else if (decision.action === "silence") {
-      tempBtn.textContent = "Allow 10m";
-      tempBtn.classList.remove("hidden");
-    } else {
-      tempBtn.classList.add("hidden");
-    }
-
-    if (decision.action === "silence") {
-      levelRow.classList.remove("hidden");
-      byId("level-quiet").classList.toggle("active", decision.level === "quiet");
-      byId("level-strict").classList.toggle("active", decision.level === "strict");
-    } else {
-      levelRow.classList.add("hidden");
-    }
+    return;
   }
 
-  // Activity card
-  const total = currentTabState?.count ?? 0;
-  byId("intercept-total").textContent = String(total);
-  const listEl = byId("intercept-list");
-  listEl.replaceChildren();
-  if (!currentTabState || total === 0) {
-    const empty = document.createElement("span");
-    empty.className = "empty";
-    empty.textContent = "No WebAuthn nag probes detected on this tab.";
-    listEl.appendChild(empty);
-  } else {
-    for (const [api, count] of Object.entries(currentTabState.apis)) {
-      const chip = document.createElement("span");
-      chip.className = "api-chip";
-      chip.textContent = `${api} ×${count}`;
-      listEl.appendChild(chip);
+  siteCard.classList.remove("hidden");
+  nonHttpCard.classList.add("hidden");
+
+  const decision = evaluateSiteDecision(s, currentHost);
+  byId("site-host").textContent = currentHost;
+
+  const badge = byId("site-badge");
+  const detail = byId("site-detail");
+  badge.className = "pill";
+
+  if (!s.enabled) {
+    badge.textContent = "Paused";
+    badge.classList.add("paused");
+    detail.textContent = "AskNever is paused globally. WebAuthn is active on all sites.";
+  } else if (decision.action === "allow") {
+    badge.classList.add("allowed");
+    if (decision.reason === "temp-allow" && decision.expiresAt) {
+      badge.textContent = `Allowed · ${formatRemaining(decision.expiresAt)}`;
+      detail.textContent = "WebAuthn is temporarily unlocked for passkey login or enrollment.";
+    } else if (decision.reason === "whitelist") {
+      badge.textContent = "Whitelisted";
+      detail.textContent = "Zero code injected. Native WebAuthn passkeys are active on this site.";
+    } else {
+      badge.textContent = "Allowed";
+      detail.textContent = "Zero code injected (not on your blacklist).";
     }
+  } else {
+    badge.classList.add("quiet");
+    badge.textContent = "WebAuthn Off";
+    detail.textContent = "PublicKeyCredential is hidden and passkey prompts are disabled.";
+  }
+
+  const scopeRow = byId("scope-row");
+  if (currentBase) {
+    scopeRow.classList.remove("hidden");
+    const exactBtn = byId("scope-exact");
+    const baseBtn = byId("scope-base");
+    exactBtn.textContent = currentHost;
+    baseBtn.textContent = `*.${currentBase}`;
+    exactBtn.classList.toggle("active", !useBaseScope);
+    baseBtn.classList.toggle("active", useBaseScope);
+  } else {
+    scopeRow.classList.add("hidden");
+  }
+
+  const scope = activeScope()!;
+  const scopeLabel = scope.includeSubdomains ? `*.${scope.host}` : scope.host;
+  const primaryBtn = byId("primary-btn");
+  const tempBtn = byId("temp-btn");
+
+  if (s.mode === "whitelist") {
+    const isWhitelisted = s.whitelist.some((r) => ruleMatchesHost(r, currentHost!));
+    primaryBtn.textContent = isWhitelisted
+      ? `Remove ${scopeLabel}`
+      : `Allow ${scopeLabel}`;
+  } else {
+    const isBlacklisted = s.blacklist.some((r) => ruleMatchesHost(r, currentHost!));
+    primaryBtn.textContent = isBlacklisted
+      ? `Unblock ${scopeLabel}`
+      : `Disable on ${scopeLabel}`;
+  }
+
+  if (decision.action === "allow" && decision.reason === "temp-allow") {
+    tempBtn.textContent = "End 10m";
+    tempBtn.classList.remove("hidden");
+  } else if (decision.action === "block") {
+    tempBtn.textContent = "Allow 10m";
+    tempBtn.classList.remove("hidden");
+  } else {
+    tempBtn.classList.add("hidden");
   }
 }
 
@@ -164,11 +142,9 @@ async function init(): Promise<void> {
   currentBase = currentHost ? suggestBaseDomain(currentHost) : null;
   useBaseScope = Boolean(currentBase);
 
-  // Also ensure dynamic script registrations are healthy (helpful after Safari relaunch)
   await ext.runtime.sendMessage({ type: "SYNC" }).catch(() => {});
-  const res = await ext.runtime.sendMessage({ type: "GET_TAB_STATE", tabId: currentTabId });
+  const res = await ext.runtime.sendMessage({ type: "GET_SETTINGS" });
   currentSettings = res.settings;
-  currentTabState = res.tabState;
   render();
 
   byId<HTMLInputElement>("master-toggle").addEventListener("change", (e) => {
@@ -202,14 +178,7 @@ async function init(): Promise<void> {
       const exists = s.blacklist.some((r) => ruleMatchesHost(r, currentHost!));
       const blacklist = exists
         ? s.blacklist.filter((r) => !ruleMatchesHost(r, currentHost!))
-        : [
-            ...s.blacklist,
-            {
-              host: scope.host,
-              includeSubdomains: scope.includeSubdomains,
-              level: s.defaultLevel,
-            },
-          ];
+        : [...s.blacklist, { host: scope.host, includeSubdomains: scope.includeSubdomains }];
       void saveAndReload({ ...s, blacklist }, true);
     }
   });
@@ -238,26 +207,6 @@ async function init(): Promise<void> {
       await ext.tabs.reload(currentTabId).catch(() => {});
     }
   });
-
-  const setLevel = async (level: ApiLevel) => {
-    if (!currentHost) return;
-    const scope = activeScope()!;
-    const res = await ext.runtime.sendMessage({
-      type: "SET_SITE_LEVEL",
-      host: scope.host,
-      includeSubdomains: scope.includeSubdomains,
-      level,
-    });
-    currentSettings = res.settings;
-    render();
-    if (currentTabId !== null) {
-      byId("reload-hint").classList.remove("hidden");
-      await ext.tabs.reload(currentTabId).catch(() => {});
-    }
-  };
-
-  byId("level-quiet").addEventListener("click", () => void setLevel("quiet"));
-  byId("level-strict").addEventListener("click", () => void setLevel("strict"));
 
   byId("mode-whitelist").addEventListener("click", () => {
     if (!currentSettings || currentSettings.mode === "whitelist") return;

@@ -24,7 +24,6 @@ const MULTI_PART_SUFFIXES = new Set([
 ]);
 
 export function isIpLiteral(host: string): boolean {
-  // IPv4 or bracketed/colon IPv6
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
   if (host.includes(":")) return true;
   return false;
@@ -36,10 +35,6 @@ export function isLocalOnlyHost(host: string): boolean {
 
 /**
  * Normalizes a user-entered domain, wildcard, or full URL into a DomainRule.
- * Examples:
- *   "https://accounts.google.com/login" -> { host: "accounts.google.com", includeSubdomains: false }
- *   "*.google.com"                      -> { host: "google.com", includeSubdomains: true }
- *   "github.com"                        -> { host: "github.com", includeSubdomains: true }
  */
 export function parseDomainInput(raw: string, defaultIncludeSubdomains = true): DomainRule | null {
   let s = raw.trim().toLowerCase();
@@ -51,7 +46,6 @@ export function parseDomainInput(raw: string, defaultIncludeSubdomains = true): 
     s = s.slice(2);
   }
 
-  // Strip protocol, path, query, fragment, port if user pasted a URL
   if (s.includes("://")) {
     try {
       const u = new URL(s);
@@ -61,17 +55,14 @@ export function parseDomainInput(raw: string, defaultIncludeSubdomains = true): 
     }
   } else {
     s = s.split("/")[0]?.split("?")[0]?.split("#")[0] ?? "";
-    // Strip port for non-IPv6
     if (!s.startsWith("[") && s.includes(":")) {
       s = s.split(":")[0] ?? "";
     }
   }
 
-  // Strip trailing dot
   s = s.replace(/\.+$/, "");
   if (!s || s.length > 253) return null;
 
-  // Allow IPv4 or valid DNS labels (including punycode/local)
   if (!isIpLiteral(s)) {
     const labels = s.split(".");
     for (const label of labels) {
@@ -88,10 +79,6 @@ export function parseDomainInput(raw: string, defaultIncludeSubdomains = true): 
   return { host: s, includeSubdomains };
 }
 
-/**
- * Extracts a friendly registrable/base domain for the "Allow *.example.com" shortcut.
- * Returns null if the host is already a base domain, IP literal, or localhost.
- */
 export function suggestBaseDomain(host: string): string | null {
   const clean = host.trim().toLowerCase().replace(/\.+$/, "");
   if (!clean || isLocalOnlyHost(clean)) return null;
@@ -127,9 +114,6 @@ export function ruleMatchesHost(rule: { host: string; includeSubdomains: boolean
   return false;
 }
 
-/**
- * Converts a DomainRule into browser MV3 match patterns compatible with Chrome, Firefox, and Safari.
- */
 export function ruleToMatchPatterns(rule: { host: string; includeSubdomains: boolean }): string[] {
   const host = rule.host.toLowerCase().replace(/\.+$/, "");
   if (!host) return [];
@@ -148,9 +132,6 @@ export function formatRuleLabel(rule: { host: string; includeSubdomains: boolean
   return rule.includeSubdomains && !isLocalOnlyHost(rule.host) ? `*.${rule.host}` : rule.host;
 }
 
-/**
- * Computes the effective AskNever decision for a given hostname under the current Settings.
- */
 export function evaluateSiteDecision(
   settings: Settings,
   host: string,
@@ -160,7 +141,6 @@ export function evaluateSiteDecision(
     return { action: "allow", reason: "disabled" };
   }
 
-  // Active temporary allow always wins
   const activeTemp = settings.tempAllows.find(
     (t) => t.expiresAt > now && ruleMatchesHost(t, host),
   );
@@ -172,23 +152,11 @@ export function evaluateSiteDecision(
     if (settings.whitelist.some((r) => ruleMatchesHost(r, host))) {
       return { action: "allow", reason: "whitelist" };
     }
-    const override = settings.siteLevels.find((r) => ruleMatchesHost(r, host));
-    if (override?.level) {
-      return { action: "silence", level: override.level, reason: "site-override" };
-    }
-    return { action: "silence", level: settings.defaultLevel, reason: "default-quiet" };
+    return { action: "block", reason: "default-block" };
   }
 
-  // Blacklist mode: most specific match wins (exact host over wildcard)
-  const matches = settings.blacklist.filter((r) => ruleMatchesHost(r, host));
-  if (matches.length === 0) {
-    return { action: "allow", reason: "not-blacklisted" };
+  if (settings.blacklist.some((r) => ruleMatchesHost(r, host))) {
+    return { action: "block", reason: "blacklist" };
   }
-  const exact = matches.find((m) => m.host === host.toLowerCase());
-  const chosen = exact ?? matches[0]!;
-  return {
-    action: "silence",
-    level: chosen.level ?? settings.defaultLevel,
-    reason: "blacklist",
-  };
+  return { action: "allow", reason: "not-blacklisted" };
 }

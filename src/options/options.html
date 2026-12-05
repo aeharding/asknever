@@ -20,57 +20,28 @@
       </header>
 
       <section class="card">
-        <h2>Global Policy</h2>
-        <div class="grid-2">
-          <div class="field">
-            <label>List Mode</label>
-            <div class="radio-group">
-              <label class="radio-card">
-                <input type="radio" name="mode" value="whitelist" />
-                <div>
-                  <strong>Whitelist (Default Quiet)</strong>
-                  <span>Silence passkey nags everywhere except sites you explicitly allow.</span>
-                </div>
-              </label>
-              <label class="radio-card">
-                <input type="radio" name="mode" value="blacklist" />
-                <div>
-                  <strong>Blacklist (Opt-In Silence)</strong>
-                  <span>Allow WebAuthn everywhere except sites you add to your blocklist (zero code injected elsewhere).</span>
-                </div>
-              </label>
+        <h2>List Mode</h2>
+        <div class="radio-group">
+          <label class="radio-card">
+            <input type="radio" name="mode" value="whitelist" />
+            <div>
+              <strong>Whitelist (Default Off)</strong>
+              <span>Disable WebAuthn everywhere except sites you explicitly allow.</span>
             </div>
-          </div>
-
-          <div class="field">
-            <label>Default WebAuthn API Level</label>
-            <div class="radio-group">
-              <label class="radio-card">
-                <input type="radio" name="defaultLevel" value="quiet" />
-                <div>
-                  <strong>Quiet (Recommended)</strong>
-                  <span>Returns <code>false</code> for enrollment/platform/conditional probes and blocks <code>credentials.create()</code>. Explicit passkey sign-in (<code>credentials.get</code>) still works.</span>
-                </div>
-              </label>
-              <label class="radio-card">
-                <input type="radio" name="defaultLevel" value="strict" />
-                <div>
-                  <strong>Strict</strong>
-                  <span>Hides <code>window.PublicKeyCredential</code> and blocks all WebAuthn calls completely.</span>
-                </div>
-              </label>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="mode" value="blacklist" />
+            <div>
+              <strong>Blacklist (Opt-In Off)</strong>
+              <span>Allow WebAuthn everywhere except sites you add below (zero code injected anywhere else).</span>
             </div>
-          </div>
+          </label>
         </div>
       </section>
 
       <section class="card">
-        <div class="section-head">
-          <div>
-            <h2 id="list-heading">Whitelisted Sites</h2>
-            <p id="list-desc" class="muted"></p>
-          </div>
-        </div>
+        <h2 id="list-heading">Whitelisted Sites</h2>
+        <p id="list-desc" class="muted"></p>
 
         <form id="add-form" class="add-row">
           <input
@@ -85,42 +56,11 @@
             <input type="checkbox" id="subdomains-check" checked />
             <span>Include subdomains</span>
           </label>
-          <select id="level-select" class="hidden" aria-label="API level">
-            <option value="quiet">Quiet</option>
-            <option value="strict">Strict</option>
-          </select>
           <button type="submit" class="btn primary">Add Site</button>
         </form>
         <p id="input-error" class="error hidden"></p>
 
         <ul id="rules-list" class="rules-list"></ul>
-      </section>
-
-      <section id="overrides-card" class="card">
-        <h2>Per-Site Strict / Quiet Overrides</h2>
-        <p class="muted">
-          In Whitelist mode, you can force specific stubborn sites to use <strong>Strict</strong> (or <strong>Quiet</strong>) instead of your global default.
-        </p>
-        <form id="override-form" class="add-row">
-          <input
-            type="text"
-            id="override-input"
-            placeholder="accounts.google.com or *.paypal.com"
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <label class="check">
-            <input type="checkbox" id="override-subdomains" checked />
-            <span>Include subdomains</span>
-          </label>
-          <select id="override-level" aria-label="Override level">
-            <option value="strict">Strict</option>
-            <option value="quiet">Quiet</option>
-          </select>
-          <button type="submit" class="btn secondary">Add Override</button>
-        </form>
-        <ul id="overrides-list" class="rules-list"></ul>
       </section>
 
       <section id="temp-card" class="card hidden">
@@ -130,7 +70,7 @@
 
       <section class="card">
         <h2>Import / Export Settings</h2>
-        <p class="muted">Sync your AskNever whitelist/blacklist across Chrome, Firefox, and Safari with a plain JSON file.</p>
+        <p class="muted">Sync your AskNever whitelist or blacklist across Chrome, Firefox, and Safari as plain JSON.</p>
         <div class="row-gap">
           <button type="button" id="export-btn" class="btn secondary">Export JSON</button>
           <button type="button" id="import-btn" class="btn secondary">Import JSON</button>

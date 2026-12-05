@@ -62,14 +62,12 @@ test("ruleMatchesHost and ruleToMatchPatterns respect wildcard boundaries", () =
   ]);
 });
 
-test("evaluateSiteDecision handles whitelist, blacklist, overrides, and temp allows", () => {
+test("evaluateSiteDecision handles whitelist, blacklist, and temp allows", () => {
   const now = 1_000_000;
   const whitelistSettings = {
     ...DEFAULT_SETTINGS,
     mode: "whitelist" as const,
-    defaultLevel: "quiet" as const,
     whitelist: [{ host: "id.home.arpa", includeSubdomains: false }],
-    siteLevels: [{ host: "google.com", includeSubdomains: true, level: "strict" as const }],
     tempAllows: [{ host: "github.com", includeSubdomains: true, expiresAt: now + 60_000 }],
   };
 
@@ -77,50 +75,31 @@ test("evaluateSiteDecision handles whitelist, blacklist, overrides, and temp all
     action: "allow",
     reason: "whitelist",
   });
-  assert.deepEqual(evaluateSiteDecision(whitelistSettings, "accounts.google.com", now), {
-    action: "silence",
-    level: "strict",
-    reason: "site-override",
-  });
   assert.deepEqual(evaluateSiteDecision(whitelistSettings, "github.com", now), {
     action: "allow",
     reason: "temp-allow",
     expiresAt: now + 60_000,
   });
-  assert.deepEqual(evaluateSiteDecision(whitelistSettings, "example.com", now), {
-    action: "silence",
-    level: "quiet",
-    reason: "default-quiet",
+  assert.deepEqual(evaluateSiteDecision(whitelistSettings, "passkeys.io", now), {
+    action: "block",
+    reason: "default-block",
   });
-
-  // Expired temp allow reverts to silence
   assert.deepEqual(evaluateSiteDecision(whitelistSettings, "github.com", now + 120_000), {
-    action: "silence",
-    level: "quiet",
-    reason: "default-quiet",
+    action: "block",
+    reason: "default-block",
   });
 
-  // Blacklist mode
   const blacklistSettings = {
     ...DEFAULT_SETTINGS,
     mode: "blacklist" as const,
-    blacklist: [
-      { host: "google.com", includeSubdomains: true, level: "quiet" as const },
-      { host: "accounts.google.com", includeSubdomains: false, level: "strict" as const },
-    ],
+    blacklist: [{ host: "google.com", includeSubdomains: true }],
   };
   assert.deepEqual(evaluateSiteDecision(blacklistSettings, "example.com", now), {
     action: "allow",
     reason: "not-blacklisted",
   });
-  assert.deepEqual(evaluateSiteDecision(blacklistSettings, "mail.google.com", now), {
-    action: "silence",
-    level: "quiet",
-    reason: "blacklist",
-  });
   assert.deepEqual(evaluateSiteDecision(blacklistSettings, "accounts.google.com", now), {
-    action: "silence",
-    level: "strict",
+    action: "block",
     reason: "blacklist",
   });
 });

@@ -115,6 +115,12 @@ h1 {
   white-space: nowrap;
 }
 
+.detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .pill {
   font-size: 11px;
   font-weight: 650;

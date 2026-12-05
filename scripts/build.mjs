@@ -209,12 +209,10 @@ async function buildAll() {
       sourcemap: false,
     });
 
-    // Inject scripts MUST be self-contained IIFEs (classic scripts in MAIN/ISOLATED world)
+    // Single MAIN-world WebAuthn disable script (classic IIFE, zero DOM/event footprint)
     await build({
       entryPoints: {
-        quiet: resolve(ROOT, "src/inject/quiet.ts"),
-        strict: resolve(ROOT, "src/inject/strict.ts"),
-        bridge: resolve(ROOT, "src/inject/bridge.ts"),
+        "disable-webauthn": resolve(ROOT, "src/inject/disable-webauthn.ts"),
       },
       bundle: true,
       format: "iife",

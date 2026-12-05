@@ -1,7 +1,7 @@
 import { ext } from "../shared/browser.ts";
 import { formatRuleLabel, parseDomainInput } from "../shared/domains.ts";
 import { loadSettings, sanitizeSettings } from "../shared/storage.ts";
-import type { ApiLevel, DomainRule, Settings } from "../shared/types.ts";
+import type { DomainRule, Settings } from "../shared/types.ts";
 
 let settings: Settings;
 
@@ -29,9 +29,7 @@ async function persist(next: Settings, message = "Saved"): Promise<void> {
 function renderRulesList(
   container: HTMLElement,
   rules: DomainRule[],
-  showLevel: boolean,
   onRemove: (idx: number) => void,
-  onLevelChange?: (idx: number, level: ApiLevel) => void,
 ): void {
   container.replaceChildren();
   if (rules.length === 0) {
@@ -50,30 +48,13 @@ function renderRulesList(
     host.className = "rule-host";
     host.textContent = formatRuleLabel(rule);
 
-    const right = document.createElement("div");
-    right.className = "rule-right";
-
-    if (showLevel && onLevelChange) {
-      const sel = document.createElement("select");
-      for (const lv of ["quiet", "strict"] as const) {
-        const opt = document.createElement("option");
-        opt.value = lv;
-        opt.textContent = lv === "quiet" ? "Quiet" : "Strict";
-        opt.selected = (rule.level ?? settings.defaultLevel) === lv;
-        sel.appendChild(opt);
-      }
-      sel.addEventListener("change", () => onLevelChange(idx, sel.value as ApiLevel));
-      right.appendChild(sel);
-    }
-
     const del = document.createElement("button");
     del.type = "button";
     del.className = "btn danger";
     del.textContent = "Remove";
     del.addEventListener("click", () => onRemove(idx));
-    right.appendChild(del);
 
-    li.append(host, right);
+    li.append(host, del);
     container.appendChild(li);
   });
 }
@@ -82,53 +63,32 @@ function render(): void {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
     input.checked = input.value === settings.mode;
   }
-  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="defaultLevel"]')) {
-    input.checked = input.value === settings.defaultLevel;
-  }
 
   const isWhitelist = settings.mode === "whitelist";
-  byId("list-heading").textContent = isWhitelist ? "Whitelisted Sites (Passkeys Allowed)" : "Blacklisted Sites (Passkey Nags Silenced)";
+  byId("list-heading").textContent = isWhitelist
+    ? "Whitelisted Sites (Passkeys Allowed)"
+    : "Blacklisted Sites (WebAuthn Disabled)";
   byId("list-desc").textContent = isWhitelist
-    ? "WebAuthn is completely untouched on these sites. All other sites are silenced."
-    : "AskNever injects ONLY into these sites. Every other site receives zero code.";
-  byId("level-select").classList.toggle("hidden", isWhitelist);
-  byId("overrides-card").classList.toggle("hidden", !isWhitelist);
+    ? "Zero code injected on these sites. WebAuthn is disabled everywhere else."
+    : "WebAuthn is disabled only on these sites. Zero code injected anywhere else.";
 
   if (isWhitelist) {
     renderRulesList(
       byId("rules-list"),
       settings.whitelist,
-      false,
       (idx) => void persist({ ...settings, whitelist: settings.whitelist.filter((_, i) => i !== idx) }),
-    );
-    renderRulesList(
-      byId("overrides-list"),
-      settings.siteLevels,
-      true,
-      (idx) => void persist({ ...settings, siteLevels: settings.siteLevels.filter((_, i) => i !== idx) }),
-      (idx, level) => {
-        const next = settings.siteLevels.map((r, i) => (i === idx ? { ...r, level } : r));
-        void persist({ ...settings, siteLevels: next });
-      },
     );
   } else {
     renderRulesList(
       byId("rules-list"),
       settings.blacklist,
-      true,
       (idx) => void persist({ ...settings, blacklist: settings.blacklist.filter((_, i) => i !== idx) }),
-      (idx, level) => {
-        const next = settings.blacklist.map((r, i) => (i === idx ? { ...r, level } : r));
-        void persist({ ...settings, blacklist: next });
-      },
     );
   }
 
-  // Active temporary allows
   const now = Date.now();
   const activeTemps = settings.tempAllows.filter((t) => t.expiresAt > now);
-  const tempCard = byId("temp-card");
-  tempCard.classList.toggle("hidden", activeTemps.length === 0);
+  byId("temp-card").classList.toggle("hidden", activeTemps.length === 0);
   const tempList = byId("temp-list");
   tempList.replaceChildren();
   activeTemps.forEach((t, idx) => {
@@ -168,11 +128,6 @@ async function init(): Promise<void> {
       void persist({ ...settings, mode: input.value as Settings["mode"] });
     });
   }
-  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="defaultLevel"]')) {
-    input.addEventListener("change", () => {
-      void persist({ ...settings, defaultLevel: input.value as ApiLevel });
-    });
-  }
 
   byId<HTMLFormElement>("add-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -191,20 +146,8 @@ async function init(): Promise<void> {
     if (settings.mode === "whitelist") {
       void persist({ ...settings, whitelist: [...settings.whitelist, parsed] });
     } else {
-      const level = byId<HTMLSelectElement>("level-select").value as ApiLevel;
-      void persist({ ...settings, blacklist: [...settings.blacklist, { ...parsed, level }] });
+      void persist({ ...settings, blacklist: [...settings.blacklist, parsed] });
     }
-  });
-
-  byId<HTMLFormElement>("override-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const input = byId<HTMLInputElement>("override-input");
-    const sub = byId<HTMLInputElement>("override-subdomains").checked;
-    const level = byId<HTMLSelectElement>("override-level").value as ApiLevel;
-    const parsed = parseDomainInput(input.value, sub);
-    if (!parsed) return;
-    input.value = "";
-    void persist({ ...settings, siteLevels: [...settings.siteLevels, { ...parsed, level }] });
   });
 
   byId("export-btn").addEventListener("click", () => {
