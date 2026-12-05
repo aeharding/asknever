@@ -13,7 +13,7 @@
 
 Passkeys are great. What's exhausting is every login ambushing you with *"Create a passkey!"* modals where the only way out is **"Ask me later."**
 
-**AskNever** turns off the browser's WebAuthn API on sites you haven't opted into. No CSS hacks, no content blocking, no brittle site lists — sites simply see a browser with WebAuthn turned off until *you* allow them.
+**AskNever** disables the browser's WebAuthn API on sites you haven't opted into. No CSS hacks, no content blocking, no brittle site lists — sites simply see a browser where WebAuthn is unsupported until *you* allow them.
 
 ## Highlights
 
