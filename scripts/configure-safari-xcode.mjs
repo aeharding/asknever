@@ -3,7 +3,7 @@
 // - Syncs MARKETING_VERSION from package.json and CURRENT_PROJECT_VERSION (default 1)
 // - Sets deployment targets to macOS 26.0 / iOS 26.0 (fixes Safari 18 excludeMatches FB16590857)
 // - Adds ITSAppUsesNonExemptEncryption=NO and macOS LSApplicationCategoryType
-// - Removes outgoing network entitlement from macOS host app (zero network calls)
+// - Keeps macOS host app outgoing network entitlement required by sandboxed WKWebView (CSP enforces connect-src 'none')
 // - Flattens iOS 1024x1024 AppIcon to opaque RGB PNG (no alpha channel for App Store Connect)
 // - Applies polished AskNever host app UI from safari-template/
 // - Optionally sets DEVELOPMENT_TEAM from APPLE_TEAM_ID env var (never hardcoded in git)
@@ -45,8 +45,11 @@ function patchProjectFile() {
 
     if (bs.SDKROOT === "macosx") {
       bs.MACOSX_DEPLOYMENT_TARGET = "26.0";
-      if ("ENABLE_OUTGOING_NETWORK_CONNECTIONS" in bs) {
-        bs.ENABLE_OUTGOING_NETWORK_CONNECTIONS = "NO";
+      // WKWebView inside macOS App Sandbox requires com.apple.security.network.client
+      // on the host app to spawn its WebContent/Networking XPC processes (even for
+      // local file:// HTML). Zero network access is enforced via CSP (connect-src 'none').
+      if (target["product-type"] === "application") {
+        bs.ENABLE_OUTGOING_NETWORK_CONNECTIONS = "YES";
       }
     } else if (bs.SDKROOT === "iphoneos") {
       bs.IPHONEOS_DEPLOYMENT_TARGET = "26.0";
