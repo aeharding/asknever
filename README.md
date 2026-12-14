@@ -17,7 +17,7 @@
   <a href="https://apps.apple.com/app/id6843465397"><img src="./assets/badges/app-store.svg" alt="Download on the App Store (macOS & iOS)" height="44" /></a>
 </p>
 <p align="center">
-  <sub>Safari (macOS &amp; iOS) App Store listing is currently awaiting App Review.</sub>
+  <sub>Safari for iOS is live on the App Store; macOS is currently awaiting App Review.</sub>
 </p>
 
 ---
@@ -49,7 +49,7 @@ Passkeys are great. What's exhausting is every login ambushing you with *"Create
 
 - **Chrome / Brave / Edge:** [Chrome Web Store](https://chromewebstore.google.com/detail/ppjejbkdbifdkhndflncgdpcnjgnidhj)
 - **Firefox (Desktop & Android):** [Firefox Add-ons (AMO)](https://addons.mozilla.org/firefox/addon/asknever/)
-- **Safari (macOS & iOS):** [Apple App Store](https://apps.apple.com/app/id6843465397) *(awaiting App Review — requires Safari 26+ for Whitelist `excludeMatches`)*
+- **Safari (macOS & iOS):** [Apple App Store](https://apps.apple.com/app/id6843465397) *(iOS live; macOS awaiting App Review — requires Safari 26+ for Whitelist `excludeMatches`)*
 
 ### Build from Source
 
